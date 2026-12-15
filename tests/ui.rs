@@ -1,0 +1,380 @@
+//! End-to-end tests of the web UI through the router.
+
+mod common;
+
+use axum::{
+    body::Body,
+    http::{Request, StatusCode, header},
+};
+use common::{JPEG, body, get, location, post_form, post_photo};
+use dial_in::{
+    config::{Secret, UiAuth},
+    db,
+};
+use tower::ServiceExt;
+
+/// Create a setup through the form and return its id.
+async fn add_setup(app: &axum::Router) -> i64 {
+    let resp = post_form(
+        app,
+        "/setups",
+        &[
+            ("name", "Niche"),
+            ("grinder", "Niche Zero"),
+            ("burrs", "Mazzer Kony"),
+            ("scale_min", "0"),
+            ("scale_max", "50"),
+            ("scale_step", "0,5"),
+        ],
+    )
+    .await;
+    assert_eq!(resp.status(), StatusCode::SEE_OTHER);
+    1
+}
+
+/// Create a coffee with its first bag; returns the bag id.
+async fn add_coffee(app: &axum::Router, name: &str, roast: &str, process: &str) -> i64 {
+    let resp = post_form(
+        app,
+        "/coffees",
+        &[
+            ("name", name),
+            ("roaster", "Röstwerk"),
+            ("country", "Kenya"),
+            ("process", process),
+            ("roast_level", roast),
+            ("altitude_m", "1800"),
+            ("roast_date", "2026-12-01"),
+            ("recipe_dose_g", "18"),
+            ("recipe_yield_g", ""),
+        ],
+    )
+    .await;
+    assert_eq!(resp.status(), StatusCode::SEE_OTHER);
+    let loc = location(&resp);
+    loc.trim_start_matches("/bags/")
+        .split('?')
+        .next()
+        .unwrap()
+        .parse()
+        .unwrap()
+}
+
+#[tokio::test]
+async fn all_pages_render_and_escape() {
+    let t = common::setup().await;
+    let app = t.app();
+    let setup = add_setup(&app).await;
+    let bag = add_coffee(&app, "<b>Kiamabara</b>", "2", "Washed").await;
+    let resp = post_form(
+        &app,
+        &format!("/bags/{bag}/shots"),
+        &[
+            ("setup_id", &setup.to_string()),
+            ("grind", "12,5"),
+            ("dose_g", "18"),
+            ("yield_g", "40"),
+            ("time_s", "29"),
+            ("rating", "4"),
+        ],
+    )
+    .await;
+    assert_eq!(resp.status(), StatusCode::SEE_OTHER);
+
+    for path in [
+        "/",
+        "/coffees",
+        "/coffees?q=Kiam",
+        "/coffees/new",
+        "/coffees/1",
+        "/coffees/1/edit",
+        &format!("/bags/{bag}"),
+        &format!("/bags/{bag}/recommend?setup_id={setup}"),
+        "/scan",
+        "/setups",
+        &format!("/setups/{setup}"),
+        "/settings",
+        "/healthz",
+        "/sw.js",
+        "/static/app.css",
+        "/static/app.js",
+        "/static/htmx.min.js",
+        "/static/logo.svg",
+        "/static/manifest.webmanifest",
+        "/static/icon-192.png",
+        "/static/apple-touch-icon.png",
+    ] {
+        let resp = get(&app, path).await;
+        assert_eq!(resp.status(), StatusCode::OK, "{path}");
+        let html = body(resp).await;
+        assert!(
+            !html.contains("<b>Kiamabara</b>"),
+            "{path}: names must be escaped"
+        );
+        if html.contains("</html>") {
+            assert!(
+                html.contains(r#"<a href="https://github.com/phischmi/dial-in""#),
+                "{path}: every page links to the source code (AGPL)"
+            );
+        }
+    }
+    let html = body(get(&app, &format!("/bags/{bag}")).await).await;
+    assert!(html.contains("12.5"), "shot with decimal comma is stored");
+}
+
+#[tokio::test]
+async fn recommendation_for_a_similar_coffee() {
+    let t = common::setup().await;
+    let app = t.app();
+    let setup = add_setup(&app).await;
+    let washed = add_coffee(&app, "Kiamabara", "2", "Washed").await;
+    let natural = add_coffee(&app, "Sidamo", "4", "Natural").await;
+    for (bag, grind) in [(washed, "10"), (natural, "18")] {
+        post_form(
+            &app,
+            &format!("/bags/{bag}/shots"),
+            &[
+                ("setup_id", &setup.to_string()),
+                ("grind", grind),
+                ("time_s", "28"),
+                ("rating", "5"),
+            ],
+        )
+        .await;
+    }
+    let target = add_coffee(&app, "Gichathaini", "2", "washed").await;
+    let html = body(get(&app, &format!("/bags/{target}")).await).await;
+    let reco = &html[html.find(r#"id="reco""#).expect("recommendation box")..];
+    let value = reco
+        .split(r#"class="reco-value">"#)
+        .nth(1)
+        .and_then(|s| s.split('<').next())
+        .unwrap();
+    let v: f64 = value.parse().unwrap();
+    assert!(v < 14.0, "closer to the washed light roast: {v}");
+    assert!(reco.contains("Kiamabara"), "names its neighbour");
+}
+
+#[tokio::test]
+async fn grind_outside_the_dial_is_rejected() {
+    let t = common::setup().await;
+    let app = t.app();
+    let setup = add_setup(&app).await;
+    let bag = add_coffee(&app, "Kiamabara", "2", "Washed").await;
+    let resp = post_form(
+        &app,
+        &format!("/bags/{bag}/shots"),
+        &[("setup_id", &setup.to_string()), ("grind", "80")],
+    )
+    .await;
+    assert!(location(&resp).contains("err="));
+    assert!(db::shots::for_bag(&t.db, bag).await.unwrap().is_empty());
+}
+
+#[tokio::test]
+async fn setup_with_shots_is_not_deleted() {
+    let t = common::setup().await;
+    let app = t.app();
+    let setup = add_setup(&app).await;
+    let bag = add_coffee(&app, "Kiamabara", "2", "Washed").await;
+    post_form(
+        &app,
+        &format!("/bags/{bag}/shots"),
+        &[("setup_id", &setup.to_string()), ("grind", "10")],
+    )
+    .await;
+    let resp = post_form(&app, &format!("/setups/{setup}/delete"), &[]).await;
+    assert!(location(&resp).contains("err="));
+    assert!(db::setups::get(&t.db, setup).await.unwrap().is_some());
+}
+
+#[tokio::test]
+async fn photos_upload_and_cleanup() {
+    let t = common::setup().await;
+    let app = t.app();
+    let bag = add_coffee(&app, "Kiamabara", "2", "Washed").await;
+    let resp = post_photo(&app, &format!("/bags/{bag}/photo/beans"), JPEG).await;
+    assert!(location(&resp).contains("ok="));
+    let file = db::bags::get(&t.db, bag)
+        .await
+        .unwrap()
+        .unwrap()
+        .bean_photo
+        .unwrap();
+    let resp = get(&app, &format!("/photos/{file}")).await;
+    assert_eq!(resp.status(), StatusCode::OK);
+    assert_eq!(resp.headers()[header::CONTENT_TYPE], "image/jpeg");
+
+    // Not an image: refused.
+    let resp = post_photo(&app, &format!("/bags/{bag}/photo/card"), b"<svg/>").await;
+    assert!(location(&resp).contains("err="));
+    // Path tricks find nothing.
+    let resp = get(&app, "/photos/..%2Ftest.db").await;
+    assert_eq!(resp.status(), StatusCode::NOT_FOUND);
+
+    // Deleting the coffee removes its photo files.
+    post_form(&app, "/coffees/1/delete", &[]).await;
+    assert!(!t.dir.path().join("photos").join(&file).exists());
+}
+
+#[tokio::test]
+async fn scan_without_key_keeps_the_photo() {
+    let t = common::setup().await;
+    let app = t.app();
+    let resp = post_photo(&app, "/scan", JPEG).await;
+    assert_eq!(resp.status(), StatusCode::OK);
+    let html = body(resp).await;
+    assert!(html.contains(r#"name="card_photo" value=""#));
+    assert!(html.contains("/photos/"), "shows the card next to the form");
+}
+
+/// Mistral stand-in: answers `/v1/ocr` with a fixed annotation and records
+/// the request.
+async fn fake_mistral() -> (
+    String,
+    std::sync::Arc<std::sync::Mutex<Option<serde_json::Value>>>,
+) {
+    use axum::{Json, Router, routing::post};
+    let seen = std::sync::Arc::new(std::sync::Mutex::new(None));
+    let seen2 = seen.clone();
+    let app = Router::new().route(
+        "/v1/ocr",
+        post(move |Json(req): Json<serde_json::Value>| {
+            let seen = seen2.clone();
+            async move {
+                *seen.lock().unwrap() = Some(req);
+                Json(serde_json::json!({
+                    "pages": [{ "index": 0, "markdown": "# Kiamabara AA\nKenya, Nyeri" }],
+                    "model": "mistral-ocr-latest",
+                    "document_annotation": serde_json::json!({
+                        "name": "Kiamabara AA",
+                        "roaster": "Röstwerk",
+                        "country": "Kenya",
+                        "region": "Nyeri",
+                        "producer": null,
+                        "variety": "SL28, SL34",
+                        "process": "Washed",
+                        "altitude_m": 1800,
+                        "roast_level": 2,
+                        "tasting_notes": "Blackcurrant",
+                        "roast_date": "2026-12-01",
+                        "recipe_dose_g": 18,
+                        "recipe_yield_g": 40,
+                        "recipe_time_s": 28,
+                        "recipe_temp_c": 93
+                    }).to_string()
+                }))
+            }
+        }),
+    );
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = listener.local_addr().unwrap();
+    tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+    (format!("http://{addr}"), seen)
+}
+
+#[tokio::test]
+async fn scan_with_mistral_prefills_the_form() {
+    let mut t = common::setup().await;
+    let (url, seen) = fake_mistral().await;
+    t.cfg.mistral_api_key = Some(Secret("test-key".into()));
+    t.cfg.mistral_base_url = url;
+    let app = t.app();
+
+    let html = body(post_photo(&app, "/scan", JPEG).await).await;
+    assert!(html.contains(r#"value="Kiamabara AA""#), "{html}");
+    assert!(html.contains(r#"value="SL28, SL34""#));
+    assert!(html.contains(r#"value="2026-12-01""#));
+    assert!(html.contains(r#"<option value="2" selected>"#));
+
+    let req = seen.lock().unwrap().clone().unwrap();
+    assert_eq!(req["model"], "mistral-ocr-latest");
+    assert_eq!(req["document"]["type"], "image_url");
+    assert!(
+        req["document"]["image_url"]
+            .as_str()
+            .unwrap()
+            .starts_with("data:image/jpeg;base64,")
+    );
+    assert_eq!(
+        req["document_annotation_format"]["json_schema"]["strict"],
+        true
+    );
+
+    // Saved once, the next scan of the same card offers a new bag instead.
+    add_coffee_from_scan(&app).await;
+    let html = body(post_photo(&app, "/scan", JPEG).await).await;
+    assert!(html.contains(r#"action="/coffees/1/bags""#), "{html}");
+}
+
+async fn add_coffee_from_scan(app: &axum::Router) {
+    let resp = post_form(
+        app,
+        "/coffees",
+        &[("name", "Kiamabara AA"), ("roaster", "Röstwerk")],
+    )
+    .await;
+    assert_eq!(resp.status(), StatusCode::SEE_OTHER);
+}
+
+#[tokio::test]
+async fn login_is_required_with_password_auth() {
+    let mut t = common::setup().await;
+    t.cfg.ui_auth = UiAuth::Password;
+    let app = t.app();
+    let resp = get(&app, "/coffees").await;
+    assert_eq!(resp.status(), StatusCode::SEE_OTHER);
+    assert!(location(&resp).starts_with("/setup"));
+    let resp = get(&app, "/photos/abcdefghijklmnopqrstuv.jpg").await;
+    assert_eq!(
+        resp.status(),
+        StatusCode::SEE_OTHER,
+        "photos need a login too"
+    );
+    assert_eq!(get(&app, "/healthz").await.status(), StatusCode::OK);
+    assert_eq!(get(&app, "/setup").await.status(), StatusCode::OK);
+}
+
+#[tokio::test]
+async fn cross_site_posts_are_blocked() {
+    let t = common::setup().await;
+    let app = t.app();
+    let resp = app
+        .clone()
+        .oneshot(
+            Request::post("/setups")
+                .header(header::CONTENT_TYPE, "application/x-www-form-urlencoded")
+                .header("sec-fetch-site", "cross-site")
+                .body(Body::from("name=x&scale_min=0&scale_max=1&scale_step=1"))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(resp.status(), StatusCode::FORBIDDEN);
+}
+
+/// Same footer wording as oxwire and easy-rustic (see CLAUDE.md).
+#[tokio::test]
+async fn footer_follows_language() {
+    let t = common::setup().await;
+    let app = t.app();
+    for (lang, want, other) in [
+        ("de", "mit ❤️ und 🤖 programmiert", "coded with"),
+        ("en", "coded with ❤️ and 🤖", "programmiert"),
+    ] {
+        let resp = app
+            .clone()
+            .oneshot(
+                Request::get("/")
+                    .header(header::COOKIE, format!("dialin_lang={lang}"))
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        let html = body(resp).await;
+        let footer = &html[html.find("<footer").expect("footer")..];
+        assert!(footer.contains(want), "{lang}: {footer}");
+        assert!(!footer.contains(other), "{lang}: {footer}");
+    }
+}

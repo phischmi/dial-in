@@ -1,0 +1,12 @@
+<div class="form-grid">
+  <div><label for="s-name">{{ t.setup_name }}</label><input id="s-name" name="name" type="text" value="{{ v_name }}" required placeholder="{{ t.setup_name_placeholder }}"></div>
+  <div><label for="s-grinder">{{ t.grinder }}</label><input id="s-grinder" name="grinder" type="text" value="{{ v_grinder }}"></div>
+  <div><label for="s-burrs">{{ t.burrs }}</label><input id="s-burrs" name="burrs" type="text" value="{{ v_burrs }}"></div>
+</div>
+<div class="form-grid cols-3 mt-s">
+  <div><label for="s-min">{{ t.scale_min }}</label><input id="s-min" name="scale_min" type="text" inputmode="decimal" value="{{ v_min }}" required></div>
+  <div><label for="s-max">{{ t.scale_max }}</label><input id="s-max" name="scale_max" type="text" inputmode="decimal" value="{{ v_max }}" required></div>
+  <div><label for="s-step">{{ t.scale_step }}</label><input id="s-step" name="scale_step" type="text" inputmode="decimal" value="{{ v_step }}" required></div>
+</div>
+<p class="hint">{{ t.scale_hint }}</p>
+<div class="form-row"><label for="s-notes">{{ t.notes }}</label><input id="s-notes" name="notes" type="text" value="{{ v_notes }}"></div>

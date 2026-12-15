@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block content %}
+{% include "_flash.html" %}
+<div class="narrow">
+  <div class="card">
+    <h1>{{ t.scan_title }}</h1>
+    <p>{% if ocr %}{{ t.scan_intro }}{% else %}{{ t.scan_intro_manual }}{% endif %}</p>
+    <form method="post" action="/scan" enctype="multipart/form-data" class="upload" data-busy="{{ t.scan_busy }}">
+      <label class="dropzone" for="photo">
+        <img class="preview" alt="" hidden>
+        <span class="dropzone-text">{{ t.take_photo }}</span>
+        <input id="photo" name="photo" type="file" accept="image/*" capture="environment" required data-resize>
+      </label>
+      <div class="form-actions mt">
+        <button class="primary big-btn" type="submit">{% if ocr %}{{ t.scan_button }}{% else %}{{ t.continue_label }}{% endif %}</button>
+      </div>
+    </form>
+  </div>
+  <p class="hint">{{ t.scan_privacy }}</p>
+</div>
+{% endblock %}

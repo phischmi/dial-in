@@ -1,1 +1,86 @@
 # dial-in
+
+Self-hosted log for espresso beans: photograph the roaster's card, let
+Mistral OCR fill in origin, variety, process and recipe, log your shots, and
+get a grind recommendation for the next bag.
+
+A small Rust web app (axum, askama, htmx, SQLite) in one static binary and a
+`FROM scratch` image, built like its siblings
+[oxwire](https://github.com/phischmi/oxwire) and
+[easy-rustic](https://github.com/phischmi/easy-rustic). It runs well on a
+NAS (a few MB of RAM) and installs on the phone as a web app.
+
+## How it works
+
+- **Coffee** – what the roaster sells: name, roaster, country, region, farm,
+  variety, process, altitude, roast level, tasting notes and the recipe from
+  the card.
+- **Bag** – one purchase of a coffee, with roast date, card photo and bean
+  photo. Buying the same coffee again adds a bag.
+- **Setup** – a grinder with its burrs, with the range and step of the dial.
+  Grind settings are only compared within one setup.
+- **Shot** – grind, dose, yield, time, 1–5 stars and a note, for a bag on a
+  setup.
+
+### Scan card
+
+*Scan card* takes a photo (the browser scales it down first) and sends it to
+Mistral OCR with a JSON schema of the card's fields. The result opens in the
+coffee form for review; nothing is saved before you press *Save*. If the
+coffee is already known (same roaster and name), dial-in offers to add a new
+bag to it instead. Without `DIALIN_MISTRAL_API_KEY` the photo is kept and
+you fill in the fields yourself.
+
+### Grind recommendation
+
+On every bag page, per setup, with the reasoning shown next to the value:
+
+1. **This bag** – once it has shots: a shot rated 4–5 stays where it is; a
+   shot that ran too fast or slow is corrected towards the target time
+   (from the card, else 28 s).
+2. **Same coffee** – earlier bags of the coffee you bought again.
+3. **Similar coffees** – the 5 nearest bags by roast level, process,
+   altitude, origin and roaster, weighted by how well they were dialled in.
+   From 12 bags on, a ridge regression (roast level, altitude, process,
+   roast age) is averaged in.
+
+The correction uses the setup's **sensitivity**: seconds of extraction time
+per step on the dial, measured from bags you pulled at several settings.
+Logging the time of each shot therefore pays off, also for bad shots.
+
+## Run it
+
+```bash
+cp .env.example .env   # set DIALIN_HOST, optionally DIALIN_MISTRAL_API_KEY
+docker compose up -d
+docker compose logs dial-in | grep -i setup
+```
+
+Open `https://<DIALIN_HOST>/setup`, enter the setup code from the log and
+choose a password. Then add your grinder under *Setups*.
+
+On the phone, open the page and choose *Add to Home Screen* (iOS) or
+*Install app* (Android).
+
+All settings are environment variables, see [`.env.example`](.env.example).
+Data (SQLite database and photos) lives in `/data`; back up that volume.
+
+Forgot the password:
+
+```bash
+docker compose exec dial-in /dial-in reset-password
+```
+
+## Development
+
+```bash
+DIALIN_DATA_DIR=./data DIALIN_LOG_FORMAT=pretty cargo run
+```
+
+Before every push: `cargo fmt`, `cargo clippy --all-targets -- -D warnings`,
+`cargo test`. See [CLAUDE.md](CLAUDE.md) for the conventions shared with the
+sibling projects.
+
+## License
+
+AGPL-3.0-or-later.

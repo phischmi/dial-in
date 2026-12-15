@@ -1,0 +1,137 @@
+{% extends "base.html" %}
+{% block content %}
+{% include "_flash.html" %}
+<div class="page-head mb-s">
+  <div>
+    <h1><a class="plain" href="/coffees/{{ coffee.id }}">{{ coffee.name }}</a></h1>
+    <div class="muted">{{ coffee.roaster }}{% if !coffee.roaster.is_empty() && !coffee.origin().is_empty() %} · {% endif %}{{ coffee.origin() }}</div>
+  </div>
+  <div class="chips">
+    {% if let Some(age) = age_days %}<span class="badge accent">{{ (t.days_since_roast)(age.clone()) }}</span>{% endif %}
+    {% if bag.finished %}<span class="badge">{{ t.bag_finished }}</span>{% endif %}
+  </div>
+</div>
+
+<div class="card shot-card">
+  <h2>{{ t.shot_new }}</h2>
+  {% if setups.is_empty() %}
+  <p>{{ t.no_setups_hint }} <a href="/setups">{{ t.setup_add }}</a></p>
+  {% else %}
+  <form method="post" action="/bags/{{ bag.id }}/shots" class="shot-form">
+    <div class="form-row">
+      <label for="setup_id">{{ t.setup }}</label>
+      <select id="setup_id" name="setup_id" hx-get="/bags/{{ bag.id }}/recommend" hx-trigger="change" hx-target="#reco" hx-swap="outerHTML">
+        {% for u in setups %}
+        <option value="{{ u.id }}" data-min="{{ crate::util::num(u.scale_min) }}" data-max="{{ crate::util::num(u.scale_max) }}" data-step="{{ crate::util::num(u.scale_step) }}" {% if u.id.clone() == setup_id.clone() %}selected{% endif %}>{{ u.name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    {{ reco|safe }}
+    <div class="form-row">
+      <label for="grind">{{ t.grind }}</label>
+      <div class="stepper">
+        <button type="button" class="step" data-step="-1" aria-label="{{ t.finer_coarser_minus }}">−</button>
+        <input id="grind" name="grind" type="text" inputmode="decimal" value="{{ grind }}" required>
+        <button type="button" class="step" data-step="1" aria-label="{{ t.finer_coarser_plus }}">+</button>
+      </div>
+    </div>
+    <div class="form-grid cols-3">
+      <div><label for="dose_g">{{ t.dose }} (g)</label><input id="dose_g" name="dose_g" type="text" inputmode="decimal" value="{{ dose }}"></div>
+      <div><label for="yield_g">{{ t.yield_label }} (g)</label><input id="yield_g" name="yield_g" type="text" inputmode="decimal" value="{{ yield_g }}"></div>
+      <div><label for="time_s">{{ t.time }} (s)</label><input id="time_s" name="time_s" type="text" inputmode="decimal"></div>
+    </div>
+    <fieldset class="rating">
+      <legend>{{ t.rating }}</legend>
+      <div class="rating-stars">
+        {% for i in [5, 4, 3, 2, 1] %}
+        <input type="radio" id="r{{ i }}" name="rating" value="{{ i }}"><label for="r{{ i }}" title="{{ i }}">★</label>
+        {% endfor %}
+      </div>
+    </fieldset>
+    <div class="form-row">
+      <label for="shot-notes">{{ t.notes }}</label>
+      <input id="shot-notes" name="notes" type="text" placeholder="{{ t.shot_notes_placeholder }}">
+    </div>
+    <div class="form-actions"><button class="primary big-btn" type="submit">{{ t.shot_save }}</button></div>
+  </form>
+  {% endif %}
+</div>
+
+<div class="card" id="shots">
+  <h2>{{ t.shots }}</h2>
+  {% if shots.is_empty() %}
+  <p class="muted">{{ t.no_shots }}</p>
+  {% else %}
+  <div class="table-wrap">
+    <table class="shots">
+      <thead><tr><th>{{ t.when }}</th><th class="hide-sm">{{ t.setup }}</th><th class="num">{{ t.grind }}</th><th class="num">{{ t.dose_yield }}</th><th class="num">{{ t.time }}</th><th>{{ t.rating }}</th><th></th></tr></thead>
+      <tbody>
+      {% for r in shots %}
+      <tr>
+        <td class="nowrap">{{ lang.datetime(r.shot.created_at.clone()) }}{% if !r.shot.notes.is_empty() %}<div class="small muted">{{ r.shot.notes }}</div>{% endif %}</td>
+        <td class="hide-sm">{{ r.setup }}</td>
+        <td class="num"><strong>{{ crate::util::num(r.shot.grind) }}</strong></td>
+        <td class="num nowrap">{{ crate::util::opt_num(r.shot.dose_g) }}{% if r.shot.yield_g.is_some() %} → {{ crate::util::opt_num(r.shot.yield_g) }}{% endif %}</td>
+        <td class="num">{% if let Some(v) = r.shot.time_s %}{{ crate::util::num(v.clone()) }} s{% endif %}</td>
+        <td class="stars nowrap">{{ crate::web::views::stars(r.shot.rating) }}</td>
+        <td class="actions">
+          <form method="post" action="/shots/{{ r.shot.id }}/delete" class="inline" data-confirm="{{ t.shot_delete_confirm }}">
+            <button class="ghost sm" type="submit" aria-label="{{ t.delete }}" title="{{ t.delete }}">✕</button>
+          </form>
+        </td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% endif %}
+</div>
+
+<div class="grid wide">
+  <div class="card">
+    <h2>{{ t.coffee_origin }}</h2>
+    {% include "_coffee_facts.html" %}
+    <p class="mt-s"><a href="/coffees/{{ coffee.id }}/edit">{{ t.edit }}</a></p>
+  </div>
+  <div class="card">
+    <h2>{{ t.photos }}</h2>
+    <div class="photo-pair">
+      <div class="photo-slot">
+        {% if let Some(p) = bag.card_photo %}
+        <a href="/photos/{{ p }}" target="_blank" rel="noopener"><img src="/photos/{{ p }}" alt="{{ t.card_photo }}" loading="lazy"></a>
+        {% endif %}
+        <form method="post" action="/bags/{{ bag.id }}/photo/card" enctype="multipart/form-data" class="upload auto-submit">
+          <label class="btn sm">{{ t.card_photo }}<input name="photo" type="file" accept="image/*" capture="environment" data-resize hidden></label>
+        </form>
+      </div>
+      <div class="photo-slot">
+        {% if let Some(p) = bag.bean_photo %}
+        <a href="/photos/{{ p }}" target="_blank" rel="noopener"><img src="/photos/{{ p }}" alt="{{ t.bean_photo }}" loading="lazy"></a>
+        {% endif %}
+        <form method="post" action="/bags/{{ bag.id }}/photo/beans" enctype="multipart/form-data" class="upload auto-submit">
+          <label class="btn sm">{{ t.bean_photo }}<input name="photo" type="file" accept="image/*" capture="environment" data-resize hidden></label>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="card">
+  <h2>{{ t.bag }}</h2>
+  <form method="post" action="/bags/{{ bag.id }}" class="form-grid align-bottom">
+    <div><label for="roast-date">{{ t.roast_date }}</label><input id="roast-date" name="roast_date" type="date" value="{% if let Some(d) = bag.roast_date %}{{ d }}{% endif %}"></div>
+    <div><label for="opened-date">{{ t.opened_date }}</label><input id="opened-date" name="opened_date" type="date" value="{% if let Some(d) = bag.opened_date %}{{ d }}{% endif %}"></div>
+    <div class="span-2"><label for="bag-notes">{{ t.notes }}</label><input id="bag-notes" name="notes" type="text" value="{{ bag.notes }}"></div>
+    <div><button type="submit">{{ t.save }}</button></div>
+  </form>
+  <div class="form-actions mt">
+    <form method="post" action="/bags/{{ bag.id }}/finished" class="inline">
+      <input type="hidden" name="finished" value="{% if bag.finished %}0{% else %}1{% endif %}">
+      <button type="submit">{% if bag.finished %}{{ t.bag_reopen }}{% else %}{{ t.bag_finish }}{% endif %}</button>
+    </form>
+    <form method="post" action="/bags/{{ bag.id }}/delete" class="inline" data-confirm="{{ t.bag_delete_confirm }}">
+      <button class="danger" type="submit">{{ t.bag_delete }}</button>
+    </form>
+  </div>
+</div>
+{% endblock %}

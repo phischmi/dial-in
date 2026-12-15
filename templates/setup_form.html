@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block content %}
+{% include "_flash.html" %}
+<div class="page-head"><h1>{{ setup.name }}</h1></div>
+<div class="card">
+  <form method="post" action="/setups/{{ setup.id }}">
+    {% let v_name = setup.name.as_str() %}{% let v_grinder = setup.grinder.as_str() %}{% let v_burrs = setup.burrs.as_str() %}{% let v_notes = setup.notes.as_str() %}
+    {% let v_min = crate::util::num(setup.scale_min) %}{% let v_max = crate::util::num(setup.scale_max) %}{% let v_step = crate::util::num(setup.scale_step) %}
+    {% include "_setup_fields.html" %}
+    <div class="form-actions">
+      <button class="primary" type="submit">{{ t.save }}</button>
+      <a class="btn ghost" href="/setups">{{ t.cancel }}</a>
+    </div>
+  </form>
+</div>
+<div class="form-actions">
+  <form method="post" action="/setups/{{ setup.id }}/archive" class="inline">
+    <input type="hidden" name="archived" value="{% if setup.archived %}0{% else %}1{% endif %}">
+    <button type="submit">{% if setup.archived %}{{ t.unarchive }}{% else %}{{ t.archive }}{% endif %}</button>
+  </form>
+  <form method="post" action="/setups/{{ setup.id }}/delete" class="inline" data-confirm="{{ t.setup_delete_confirm }}">
+    <button class="danger" type="submit">{{ t.delete }}</button>
+  </form>
+</div>
+<p class="hint">{{ t.setup_archive_hint }}</p>
+{% endblock %}

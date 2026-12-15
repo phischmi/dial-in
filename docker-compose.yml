@@ -1,0 +1,44 @@
+# dial-in behind Traefik v3.
+#
+# Requirements:
+#   - an external Docker network that Traefik is attached to (here: "proxy")
+#   - a .env file with at least DIALIN_HOST (see .env.example)
+#
+# First start: open https://<DIALIN_HOST> and set a password with the setup
+# code from the log:  docker compose logs dial-in | grep -i setup
+
+services:
+  dial-in:
+    # Release image from GitHub Container Registry.
+    # :latest = newest release, :X.Y.Z = a fixed release.
+    image: ghcr.io/phischmi/dial-in:latest
+    # To build it yourself instead:
+    #   image: dial-in:latest
+    #   build: { context: ., platforms: [linux/amd64] }
+    container_name: dial-in
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DIALIN_PUBLIC_URL: https://${DIALIN_HOST}
+    volumes:
+      - dial-in-data:/data
+      # Or a bind mount (the directory must belong to UID 65532, or set `user:`):
+      # - /srv/dial-in:/data
+    # user: "1000:1000"
+    networks:
+      - proxy
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=proxy
+      - traefik.http.services.dial-in.loadbalancer.server.port=8080
+      - traefik.http.routers.dial-in.rule=Host(`${DIALIN_HOST}`)
+      - traefik.http.routers.dial-in.entrypoints=websecure
+      - traefik.http.routers.dial-in.tls=true
+      - traefik.http.routers.dial-in.service=dial-in
+
+volumes:
+  dial-in-data:
+
+networks:
+  proxy:
+    external: true

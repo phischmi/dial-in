@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block content %}
+{% include "_flash.html" %}
+<div class="page-head">
+  <h1>{{ t.open_bags }}</h1>
+  <div class="form-actions">
+    <a class="btn primary" href="/scan">{{ t.scan_card }}</a>
+    <a class="btn" href="/coffees/new">{{ t.coffee_new }}</a>
+  </div>
+</div>
+
+{% if !has_setups %}
+<div class="alert warn">{{ t.no_setups_hint }} <a href="/setups">{{ t.setup_add }}</a></div>
+{% endif %}
+{% if !ocr %}
+<p class="hint">{{ t.ocr_off_hint }}</p>
+{% endif %}
+
+{% if bags.is_empty() %}
+<div class="card empty">
+  <p>{{ t.no_open_bags }}</p>
+</div>
+{% else %}
+<div class="bag-grid">
+  {% for b in bags %}
+  <a class="card card-link bag-card" href="/bags/{{ b.bag.id }}">
+    {% if let Some(p) = b.bag.card_photo %}
+    <span class="bag-thumb"><img src="/photos/{{ p }}" alt="" loading="lazy"></span>
+    {% else %}
+    <span class="bag-thumb placeholder" aria-hidden="true"><img src="/static/logo.svg" alt=""></span>
+    {% endif %}
+    <span class="bag-body">
+      <span class="bag-name">{{ b.coffee.name }}</span>
+      <span class="muted small">{{ b.coffee.roaster }}{% if !b.coffee.roaster.is_empty() && !b.coffee.origin().is_empty() %} · {% endif %}{{ b.coffee.origin() }}</span>
+      <span class="bag-meta">
+        {% if let Some(age) = b.bag.age_on(today.clone()) %}<span class="badge accent">{{ (t.days_since_roast)(age.clone()) }}</span>{% endif %}
+        <span class="badge">{{ (t.shot_count)(b.shots.clone()) }}</span>
+        {% if let Some(ts) = b.last_shot_at %}<span class="muted small">{{ lang.ago(ts.clone(), crate::db::now()) }}</span>{% endif %}
+      </span>
+    </span>
+  </a>
+  {% endfor %}
+</div>
+{% endif %}
+{% endblock %}

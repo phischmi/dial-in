@@ -1,0 +1,58 @@
+//! SQLite access layer. Plain SQL with runtime-checked queries.
+
+#[macro_use]
+mod macros {
+    /// SQL composed with `format!` from constants (column lists, fixed
+    /// clauses) – never from user input, which always goes through `bind`.
+    macro_rules! sql {
+        ($($arg:tt)*) => {
+            sqlx::AssertSqlSafe(format!($($arg)*))
+        };
+    }
+}
+
+pub mod bags;
+pub mod coffees;
+pub mod settings;
+pub mod setups;
+pub mod shots;
+pub mod ui_sessions;
+
+use std::{str::FromStr, time::Duration};
+
+use anyhow::{Context, Result};
+use sqlx::{
+    SqlitePool,
+    sqlite::{SqliteConnectOptions, SqliteJournalMode, SqlitePoolOptions, SqliteSynchronous},
+};
+
+pub type Db = SqlitePool;
+
+/// Current time as unix seconds.
+pub fn now() -> i64 {
+    chrono::Utc::now().timestamp()
+}
+
+/// Open (and create) the database and run migrations.
+pub async fn connect(database_url: &str) -> Result<Db> {
+    let opts = SqliteConnectOptions::from_str(database_url)
+        .with_context(|| format!("invalid database url {database_url}"))?
+        .create_if_missing(true)
+        .journal_mode(SqliteJournalMode::Wal)
+        .synchronous(SqliteSynchronous::Normal)
+        .foreign_keys(true)
+        .busy_timeout(Duration::from_secs(10))
+        // Temp tables/sorts in memory: the DB is small and the runtime image
+        // has no general-purpose temp directory.
+        .pragma("temp_store", "memory");
+    let pool = SqlitePoolOptions::new()
+        .max_connections(4)
+        .connect_with(opts)
+        .await
+        .context("opening SQLite database")?;
+    sqlx::migrate!("./migrations")
+        .run(&pool)
+        .await
+        .context("running migrations")?;
+    Ok(pool)
+}

@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% block content %}
+{% include "_flash.html" %}
+<div class="page-head">
+  <div>
+    <h1>{{ coffee.name }}</h1>
+    <div class="muted">{{ coffee.roaster }}{% if !coffee.roaster.is_empty() && !coffee.origin().is_empty() %} · {% endif %}{{ coffee.origin() }}</div>
+  </div>
+  <div class="form-actions">
+    <a class="btn" href="/coffees/{{ coffee.id }}/edit">{{ t.edit }}</a>
+  </div>
+</div>
+
+<div class="grid wide">
+  <div class="card">
+    <h2>{{ t.coffee_origin }}</h2>
+    {% include "_coffee_facts.html" %}
+  </div>
+  <div class="card">
+    <h2>{{ t.bags }}</h2>
+    {% if bags.is_empty() %}
+    <p class="muted">{{ t.no_bags }}</p>
+    {% else %}
+    <ul class="list">
+      {% for b in bags %}
+      <li class="choose-row">
+        <a class="grow" href="/bags/{{ b.id }}">
+          {% if let Some(d) = b.roast_date %}{{ t.roasted }} {{ lang.date(d) }}{% else %}{{ t.roast_date_unknown }}{% endif %}
+        </a>
+        {% if b.finished %}<span class="badge">{{ t.bag_finished }}</span>{% else %}<span class="badge ok">{{ t.bag_open }}</span>{% endif %}
+      </li>
+      {% endfor %}
+    </ul>
+    {% endif %}
+    <form method="post" action="/coffees/{{ coffee.id }}/bags" class="form-grid align-bottom mt">
+      <div>
+        <label for="new-roast">{{ t.roast_date }}</label>
+        <input id="new-roast" name="roast_date" type="date" value="{{ today }}">
+      </div>
+      <div><button class="primary" type="submit">{{ t.bag_add }}</button></div>
+    </form>
+  </div>
+</div>
+
+{% if !coffee.notes.is_empty() %}
+<div class="card"><h2>{{ t.notes }}</h2><p class="pre">{{ coffee.notes }}</p></div>
+{% endif %}
+{% if !coffee.card_text.is_empty() %}
+<details class="card">
+  <summary>{{ t.card_text }}</summary>
+  <p class="pre small mt-s">{{ coffee.card_text }}</p>
+</details>
+{% endif %}
+
+<form method="post" action="/coffees/{{ coffee.id }}/delete" class="mt" data-confirm="{{ t.coffee_delete_confirm }}">
+  <button class="danger sm" type="submit">{{ t.coffee_delete }}</button>
+</form>
+{% endblock %}

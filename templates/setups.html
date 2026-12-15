@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block content %}
+{% include "_flash.html" %}
+<div class="page-head"><h1>{{ t.nav_setups }}</h1></div>
+<p class="muted">{{ t.setups_intro }}</p>
+{% if !setups.is_empty() %}
+<div class="card">
+  <ul class="list">
+    {% for u in setups %}
+    <li class="choose-row{% if u.archived %} dim{% endif %}">
+      <a class="grow" href="/setups/{{ u.id }}">
+        <strong>{{ u.name }}</strong>
+        <span class="muted small">{{ u.detail() }}</span>
+        <span class="muted small">{{ t.scale }} {{ crate::util::num(u.scale_min) }}–{{ crate::util::num(u.scale_max) }} · {{ t.scale_step }} {{ crate::util::num(u.scale_step) }}</span>
+      </a>
+      {% if u.archived %}<span class="badge">{{ t.archived }}</span>{% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+</div>
+{% endif %}
+<div class="card">
+  <h2>{{ t.setup_add }}</h2>
+  <form method="post" action="/setups">
+    {% let v_name = "" %}{% let v_grinder = "" %}{% let v_burrs = "" %}{% let v_notes = "" %}
+    {% let v_min = "0" %}{% let v_max = "50" %}{% let v_step = "1" %}
+    {% include "_setup_fields.html" %}
+    <div class="form-actions"><button class="primary" type="submit">{{ t.add }}</button></div>
+  </form>
+</div>
+{% endblock %}

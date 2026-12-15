@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block content %}
+{% include "_flash.html" %}
+<div class="page-head">
+  <h1>{{ t.nav_coffees }}</h1>
+  <div class="form-actions">
+    <a class="btn primary" href="/scan">{{ t.scan_card }}</a>
+    <a class="btn" href="/coffees/new">{{ t.coffee_new }}</a>
+  </div>
+</div>
+<form method="get" action="/coffees" class="search-row">
+  <input type="search" name="q" value="{{ q }}" placeholder="{{ t.search_coffees }}" aria-label="{{ t.search_coffees }}">
+</form>
+{% if coffees.is_empty() %}
+<div class="card empty"><p>{{ t.no_coffees }}</p></div>
+{% else %}
+<div class="card">
+  <ul class="list">
+    {% for r in coffees %}
+    <li class="coffee-row">
+      <a class="grow" href="/coffees/{{ r.coffee.id }}">
+        <span class="coffee-name">{{ r.coffee.name }}</span>
+        <span class="muted small">{{ r.coffee.roaster }}{% if !r.coffee.roaster.is_empty() && !r.coffee.origin().is_empty() %} · {% endif %}{{ r.coffee.origin() }}</span>
+        <span class="chips">
+          {% if !r.coffee.process.is_empty() %}<span class="badge">{{ r.coffee.process }}</span>{% endif %}
+          {% if !r.coffee.variety.is_empty() %}<span class="badge">{{ r.coffee.variety }}</span>{% endif %}
+          {% if let Some(level) = r.coffee.roast_level %}<span class="badge accent">{{ t.roast_levels[(level.clone() - 1) as usize] }}</span>{% endif %}
+        </span>
+      </a>
+      <span class="row-stats">
+        {% if let Some(avg) = r.avg_rating %}<span class="stars" title="{{ crate::util::num(avg.clone()) }}">★ {{ crate::util::num(avg.clone()) }}</span>{% endif %}
+        <span class="muted small nowrap">{{ (t.bag_count)(r.bags.clone()) }} · {{ (t.shot_count)(r.shots.clone()) }}</span>
+      </span>
+    </li>
+    {% endfor %}
+  </ul>
+</div>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,18 @@
+<table class="kv">
+  {% if !coffee.country.is_empty() %}<tr><th>{{ t.country }}</th><td>{{ coffee.country }}</td></tr>{% endif %}
+  {% if !coffee.region.is_empty() %}<tr><th>{{ t.region }}</th><td>{{ coffee.region }}</td></tr>{% endif %}
+  {% if !coffee.producer.is_empty() %}<tr><th>{{ t.producer }}</th><td>{{ coffee.producer }}</td></tr>{% endif %}
+  {% if !coffee.variety.is_empty() %}<tr><th>{{ t.variety }}</th><td>{{ coffee.variety }}</td></tr>{% endif %}
+  {% if !coffee.process.is_empty() %}<tr><th>{{ t.process }}</th><td>{{ coffee.process }}</td></tr>{% endif %}
+  {% if let Some(a) = coffee.altitude_m %}<tr><th>{{ t.altitude }}</th><td>{{ a }} m</td></tr>{% endif %}
+  {% if let Some(level) = coffee.roast_level %}<tr><th>{{ t.roast_level }}</th><td>{{ t.roast_levels[(level.clone() - 1) as usize] }}</td></tr>{% endif %}
+  {% if !coffee.tasting_notes.is_empty() %}<tr><th>{{ t.tasting_notes }}</th><td>{{ coffee.tasting_notes }}</td></tr>{% endif %}
+  {% if coffee.has_recipe() %}
+  <tr><th>{{ t.recipe }}</th><td>
+    {% if let Some(v) = coffee.recipe_dose_g %}{{ crate::util::num(v.clone()) }} g{% endif %}
+    {% if let Some(v) = coffee.recipe_yield_g %} → {{ crate::util::num(v.clone()) }} g{% endif %}
+    {% if let Some(v) = coffee.recipe_time_s %} · {{ crate::util::num(v.clone()) }} s{% endif %}
+    {% if let Some(v) = coffee.recipe_temp_c %} · {{ crate::util::num(v.clone()) }} °C{% endif %}
+  </td></tr>
+  {% endif %}
+</table>

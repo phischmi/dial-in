@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-head"><h1>{{ title }}</h1></div>
+{% if let Some(err) = error %}<div class="alert danger" role="alert">{{ err }}</div>{% endif %}
+
+{% if let Some(k) = known %}
+<div class="alert warn">
+  <p class="m0">{{ (t.scan_known)(k.name.as_str()) }}</p>
+  <form method="post" action="/coffees/{{ k.id }}/bags" class="form-actions mt-s">
+    <input type="hidden" name="roast_date" value="{{ roast_date }}">
+    <input type="hidden" name="card_photo" value="{{ card_photo }}">
+    <button class="primary" type="submit">{{ t.scan_add_bag }}</button>
+    <span class="hint">{{ t.scan_known_hint }}</span>
+  </form>
+</div>
+{% endif %}
+{% if scanned %}<p class="hint">{{ t.scan_check_hint }}</p>{% endif %}
+
+<div class="{% if card_photo.is_empty() %}{% else %}form-with-photo{% endif %}">
+  {% if !card_photo.is_empty() %}
+  <a class="card-photo" href="/photos/{{ card_photo }}" target="_blank" rel="noopener"><img src="/photos/{{ card_photo }}" alt="{{ t.card_photo }}"></a>
+  {% endif %}
+  <form method="post" action="{% if let Some(id) = id %}/coffees/{{ id }}{% else %}/coffees{% endif %}" class="card">
+    <input type="hidden" name="card_photo" value="{{ card_photo }}">
+    <input type="hidden" name="card_text" value="{{ c.card_text }}">
+    <div class="form-grid">
+      <div class="span-2">
+        <label for="name">{{ t.coffee_name }}</label>
+        <input id="name" name="name" type="text" value="{{ c.name }}" required {% if c.name.is_empty() %}autofocus{% endif %}>
+      </div>
+      <div><label for="roaster">{{ t.roaster }}</label><input id="roaster" name="roaster" type="text" value="{{ c.roaster }}"></div>
+      {% if id.is_none() %}
+      <div><label for="roast_date">{{ t.roast_date }}</label><input id="roast_date" name="roast_date" type="date" value="{{ roast_date }}"></div>
+      {% endif %}
+      <div><label for="country">{{ t.country }}</label><input id="country" name="country" type="text" value="{{ c.country }}"></div>
+      <div><label for="region">{{ t.region }}</label><input id="region" name="region" type="text" value="{{ c.region }}"></div>
+      <div><label for="producer">{{ t.producer }}</label><input id="producer" name="producer" type="text" value="{{ c.producer }}"></div>
+      <div><label for="variety">{{ t.variety }}</label><input id="variety" name="variety" type="text" value="{{ c.variety }}"></div>
+      <div><label for="process">{{ t.process }}</label><input id="process" name="process" type="text" value="{{ c.process }}" list="processes"></div>
+      <div><label for="altitude_m">{{ t.altitude }} (m)</label><input id="altitude_m" name="altitude_m" type="text" inputmode="numeric" value="{% if let Some(a) = c.altitude_m %}{{ a }}{% endif %}"></div>
+      <div>
+        <label for="roast_level">{{ t.roast_level }}</label>
+        <select id="roast_level" name="roast_level">
+          <option value="">–</option>
+          {% for name in t.roast_levels %}
+          <option value="{{ loop.index }}" {% if c.roast_level.unwrap_or(0) == loop.index as i64 %}selected{% endif %}>{{ name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="span-2"><label for="tasting_notes">{{ t.tasting_notes }}</label><input id="tasting_notes" name="tasting_notes" type="text" value="{{ c.tasting_notes }}"></div>
+    </div>
+    <h3 class="mt">{{ t.recipe }}</h3>
+    <div class="form-grid cols-4">
+      <div><label for="recipe_dose_g">{{ t.dose }} (g)</label><input id="recipe_dose_g" name="recipe_dose_g" type="text" inputmode="decimal" value="{{ crate::util::opt_num(c.recipe_dose_g) }}"></div>
+      <div><label for="recipe_yield_g">{{ t.yield_label }} (g)</label><input id="recipe_yield_g" name="recipe_yield_g" type="text" inputmode="decimal" value="{{ crate::util::opt_num(c.recipe_yield_g) }}"></div>
+      <div><label for="recipe_time_s">{{ t.time }} (s)</label><input id="recipe_time_s" name="recipe_time_s" type="text" inputmode="decimal" value="{{ crate::util::opt_num(c.recipe_time_s) }}"></div>
+      <div><label for="recipe_temp_c">{{ t.temperature }} (°C)</label><input id="recipe_temp_c" name="recipe_temp_c" type="text" inputmode="decimal" value="{{ crate::util::opt_num(c.recipe_temp_c) }}"></div>
+    </div>
+    <div class="form-row mt">
+      <label for="notes">{{ t.notes }}</label>
+      <textarea id="notes" name="notes">{{ c.notes }}</textarea>
+    </div>
+    <div class="form-actions">
+      <button class="primary" type="submit">{{ t.save }}</button>
+      <a class="btn ghost" href="{% if let Some(id) = id %}/coffees/{{ id }}{% else %}/{% endif %}">{{ t.cancel }}</a>
+    </div>
+  </form>
+</div>
+<datalist id="processes">
+  <option value="Washed"><option value="Natural"><option value="Honey"><option value="Anaerobic"><option value="Wet Hulled">
+</datalist>
+{% endblock %}
