@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.2
+
+- Finer app icon: soft light-to-shade gradients on every surface and fading highlights, same shapes, colours and shadow. Light and dark themes as before.
+
 ## 0.1.1
 
 - New app icon in the style of easy-rustic: a coffee bean in front of a grinder burr, in light and dark versions.
