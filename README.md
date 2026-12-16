@@ -1,3 +1,5 @@
+<img src="static/logo.svg" alt="" width="72" align="right">
+
 # dial-in
 
 Self-hosted log for espresso beans: photograph the roaster's card, let
