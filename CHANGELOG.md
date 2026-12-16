@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.1
+
+- New app icon in the style of easy-rustic: a coffee bean in front of a grinder burr, in light and dark versions.
+- The logo in the top bar follows the app's theme switch, not only the system theme.
+
 ## 0.1.0
 
 First version.
