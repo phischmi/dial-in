@@ -26,7 +26,7 @@
       </label>
       <label class="choice">
         <input type="radio" name="scan_mode" value="model" {% if scan_mode == "model" %}checked{% endif %}>
-        <span><strong>{{ t.scan_mode_model }}</strong><span class="mono small">{{ model }}</span><span class="hint m0">{{ t.scan_mode_model_hint }}</span></span>
+        <span><strong>{{ t.scan_mode_model }}</strong> <span class="badge info">{{ t.cheaper }}</span><span class="mono small">{{ model }}</span><span class="hint m0">{{ t.scan_mode_model_hint }}</span></span>
       </label>
     </fieldset>
     <div class="form-actions"><button type="submit">{{ t.save }}</button></div>

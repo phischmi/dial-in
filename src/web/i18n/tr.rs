@@ -176,6 +176,7 @@ pub struct Tr {
     pub settings_saved: &'static str,
     pub scan_mode_label: &'static str,
     pub more_exact: &'static str,
+    pub cheaper: &'static str,
     pub scan_mode_ocr: &'static str,
     pub scan_mode_ocr_hint: &'static str,
     pub scan_mode_model: &'static str,

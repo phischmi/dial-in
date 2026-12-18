@@ -172,6 +172,7 @@ pub static TR: Tr = Tr {
     settings_saved: "Gespeichert.",
     scan_mode_label: "Fotos auslesen",
     more_exact: "genauer",
+    cheaper: "günstiger",
     scan_mode_ocr: "OCR + Modell",
     scan_mode_ocr_hint: "Mistral OCR liest zuerst den Text jedes Fotos, dann ordnet das Modell die Felder zu. Liest auch kleine Schrift zuverlässig und speichert den Kartentext.",
     scan_mode_model: "Nur Modell",

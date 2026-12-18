@@ -172,6 +172,7 @@ pub static TR: Tr = Tr {
     settings_saved: "Saved.",
     scan_mode_label: "Reading the photos",
     more_exact: "more exact",
+    cheaper: "cheaper",
     scan_mode_ocr: "OCR + model",
     scan_mode_ocr_hint: "Mistral OCR first reads the text of each photo, then the model assigns the fields. Reads small print reliably and keeps the card text.",
     scan_mode_model: "Model only",
