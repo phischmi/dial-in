@@ -25,6 +25,8 @@ pub struct Coffee {
     pub recipe_temp_c: Option<f64>,
     pub card_text: String,
     pub notes: String,
+    /// Cover photo (file name in `<data>/photos`).
+    pub photo: Option<String>,
     pub created_at: i64,
     pub updated_at: i64,
 }
@@ -127,7 +129,7 @@ impl CoffeeInput {
 
 const COLS: &str = "id, roaster, name, country, region, producer, variety, process, altitude_m, \
                     roast_level, tasting_notes, recipe_dose_g, recipe_yield_g, recipe_time_s, \
-                    recipe_temp_c, card_text, notes, created_at, updated_at";
+                    recipe_temp_c, card_text, notes, photo, created_at, updated_at";
 
 /// A coffee in the list, with its bag count and last activity.
 #[derive(Debug, Clone, sqlx::FromRow)]
@@ -183,13 +185,13 @@ pub async fn find_same(db: &Db, roaster: &str, name: &str) -> Result<Option<Coff
     .await?)
 }
 
-pub async fn create(db: &Db, c: &CoffeeInput) -> Result<i64> {
+pub async fn create(db: &Db, c: &CoffeeInput, photo: Option<&str>) -> Result<i64> {
     let t = now();
     let r = sqlx::query(
         "INSERT INTO coffees (roaster, name, country, region, producer, variety, process, \
          altitude_m, roast_level, tasting_notes, recipe_dose_g, recipe_yield_g, recipe_time_s, \
-         recipe_temp_c, card_text, notes, created_at, updated_at) \
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+         recipe_temp_c, card_text, notes, photo, created_at, updated_at) \
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
     )
     .bind(&c.roaster)
     .bind(&c.name)
@@ -207,6 +209,7 @@ pub async fn create(db: &Db, c: &CoffeeInput) -> Result<i64> {
     .bind(c.recipe_temp_c)
     .bind(&c.card_text)
     .bind(&c.notes)
+    .bind(photo)
     .bind(t)
     .bind(t)
     .execute(db)
@@ -254,23 +257,42 @@ pub async fn touch(db: &Db, id: i64) -> Result<()> {
     Ok(())
 }
 
+/// Set or clear the cover photo. Returns the previous file name, for the
+/// caller to remove.
+pub async fn set_photo(db: &Db, id: i64, file: Option<&str>) -> Result<Option<String>> {
+    let old: Option<String> = sqlx::query_scalar("SELECT photo FROM coffees WHERE id = ?")
+        .bind(id)
+        .fetch_optional(db)
+        .await?
+        .flatten();
+    sqlx::query("UPDATE coffees SET photo = ?, updated_at = ? WHERE id = ?")
+        .bind(file)
+        .bind(now())
+        .bind(id)
+        .execute(db)
+        .await?;
+    Ok(old.filter(|o| Some(o.as_str()) != file))
+}
+
 /// Delete a coffee with its bags and shots. Returns the photo files that
 /// belonged to it, for the caller to remove.
 pub async fn delete(db: &Db, id: i64) -> Result<Vec<String>> {
-    let photos: Vec<(Option<String>, Option<String>)> =
+    let mut photos: Vec<Option<String>> =
+        sqlx::query_scalar("SELECT photo FROM coffees WHERE id = ?")
+            .bind(id)
+            .fetch_all(db)
+            .await?;
+    let bags: Vec<(Option<String>, Option<String>)> =
         sqlx::query_as("SELECT card_photo, bean_photo FROM bags WHERE coffee_id = ?")
             .bind(id)
             .fetch_all(db)
             .await?;
+    photos.extend(bags.into_iter().flat_map(|(a, b)| [a, b]));
     sqlx::query("DELETE FROM coffees WHERE id = ?")
         .bind(id)
         .execute(db)
         .await?;
-    Ok(photos
-        .into_iter()
-        .flat_map(|(a, b)| [a, b])
-        .flatten()
-        .collect())
+    Ok(photos.into_iter().flatten().collect())
 }
 
 #[cfg(test)]

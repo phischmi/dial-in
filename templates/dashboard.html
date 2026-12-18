@@ -24,7 +24,7 @@
 <div class="bag-grid">
   {% for b in bags %}
   <a class="card card-link bag-card" href="/bags/{{ b.bag.id }}">
-    {% if let Some(p) = b.bag.card_photo %}
+    {% if let Some(p) = b.thumb() %}
     <span class="bag-thumb"><img src="/photos/{{ p }}" alt="" loading="lazy"></span>
     {% else %}
     <span class="bag-thumb placeholder" aria-hidden="true"><img src="/static/logo.svg" alt=""></span>

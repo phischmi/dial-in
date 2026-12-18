@@ -1,5 +1,6 @@
-//! Card scan: photo → Mistral OCR → prefilled coffee form for review.
-//! Without an API key the photo is kept and the form starts empty.
+//! Card scan: up to five photos → Mistral OCR → prefilled coffee form for
+//! review, where one photo is chosen as the coffee's cover. Without an API
+//! key the photos are kept for that choice and the form starts empty.
 
 use askama::Template;
 use axum::{
@@ -12,6 +13,7 @@ use crate::{
     app::AppState,
     db,
     error::AppResult,
+    photos::MAX_SCAN,
     web::i18n::{Lang, Tr},
 };
 
@@ -24,6 +26,7 @@ struct ScanPage {
     nav: &'static str,
     flash: Flash,
     ocr: bool,
+    max_photos: usize,
 }
 
 pub async fn page(
@@ -39,6 +42,7 @@ pub async fn page(
         nav: "scan",
         flash,
         ocr: s.ocr.configured(),
+        max_photos: MAX_SCAN,
     })
 }
 
@@ -49,20 +53,30 @@ pub async fn upload(
 ) -> AppResult<Response> {
     let t = lang.tr();
     let up = Upload::read(multipart).await?;
-    let Some(bytes) = up.photo else {
+    if up.photos.is_empty() {
         return Ok(redirect_err("/scan", t.photo_missing));
-    };
-    let name = match save_photo(&s, &bytes, lang).await {
-        Ok(n) => n,
-        Err(msg) => return Ok(redirect_err("/scan", &msg)),
-    };
+    }
+    if up.photos.len() > MAX_SCAN {
+        return Ok(redirect_err("/scan", &(t.photos_too_many)(MAX_SCAN)));
+    }
+    let mut names = Vec::with_capacity(up.photos.len());
+    for bytes in &up.photos {
+        match save_photo(&s, bytes, lang).await {
+            Ok(n) => names.push(n),
+            Err(msg) => {
+                s.photos.remove(&names).await;
+                return Ok(redirect_err("/scan", &msg));
+            }
+        }
+    }
 
     let mut page = FormPage::new(lang);
     page.title = t.scan_review.into();
     page.nav = "scan";
-    page.card_photo = name;
+    page.cover = names[0].clone();
+    page.photos = names;
     if s.ocr.configured() {
-        match s.ocr.scan(&bytes).await {
+        match s.ocr.scan(&up.photos).await {
             Ok(scan) => {
                 page.scanned = true;
                 page.roast_date = scan.roast_date.unwrap_or_default();
@@ -71,6 +85,10 @@ pub async fn upload(
                 } else {
                     db::coffees::find_same(&s.db, &scan.coffee.roaster, &scan.coffee.name).await?
                 };
+                // A known coffee keeps its cover unless another is chosen.
+                if page.known.as_ref().is_some_and(|k| k.photo.is_some()) {
+                    page.cover.clear();
+                }
                 page.c = scan.coffee;
             }
             Err(e) => {

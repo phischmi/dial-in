@@ -529,10 +529,54 @@ table.shots td { vertical-align: middle; }
 @media (min-width: 900px) { .form-with-photo { grid-template-columns: 320px minmax(0, 1fr); align-items: start; } }
 .card-photo img { width: 100%; border-radius: var(--radius); border: 1px solid var(--border); display: block; }
 @media (min-width: 900px) { .card-photo { position: sticky; top: 4.5rem; } }
-.photo-pair { display: grid; gap: .8rem; grid-template-columns: 1fr 1fr; }
+.photo-pair { display: grid; gap: .8rem; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
 .photo-slot { display: grid; gap: .4rem; align-content: start; }
 .photo-slot img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 8px; display: block; }
 .photo-slot label { margin: 0; justify-content: center; }
+.dropzone.compact { min-height: 4.5rem; }
+.thumbs { display: grid; gap: .5rem; grid-template-columns: repeat(5, minmax(0, 1fr)); margin-bottom: .8rem; }
+.thumb { position: relative; }
+.thumb img { width: 100%; aspect-ratio: 3 / 4; object-fit: cover; border-radius: 8px; display: block; border: 1px solid var(--border); }
+.thumb-remove {
+  position: absolute; top: .25rem; right: .25rem; width: 1.9rem; height: 1.9rem; padding: 0;
+  justify-content: center; border-radius: 50%; font-size: .85rem; line-height: 1;
+}
+/* Cover choice after a scan */
+.cover-choice { border: 0; margin: 0; padding: 0; display: grid; gap: .6rem; grid-template-columns: 1fr 1fr; align-content: start; }
+.cover-choice legend { font-weight: 700; padding: 0; margin-bottom: .2rem; }
+.cover-choice .hint { grid-column: 1 / -1; }
+.cover-option { position: relative; margin: 0; cursor: pointer; display: block; }
+.cover-option input { position: absolute; opacity: 0; pointer-events: none; }
+.cover-option img {
+  width: 100%; aspect-ratio: 3 / 4; object-fit: cover; display: block;
+  border-radius: 10px; border: 3px solid transparent; outline: 1px solid var(--border);
+}
+.cover-option input:checked + img { border-color: var(--accent); outline-color: var(--accent); }
+.cover-check {
+  display: none; position: absolute; top: .35rem; left: .35rem; width: 1.8rem; height: 1.8rem; border-radius: 50%;
+  align-items: center; justify-content: center; background: var(--accent); color: #fff; font-weight: 700;
+}
+.cover-option input:checked ~ .cover-check { display: flex; }
+.cover-option input:focus-visible + img { box-shadow: 0 0 0 3px var(--accent-soft); }
+.cover-caption { position: absolute; left: .4rem; bottom: .4rem; right: .4rem; font-size: .8rem; font-weight: 600; color: #fff; text-shadow: 0 1px 3px rgba(0,0,0,.7); }
+.cover-open {
+  position: absolute; top: .35rem; right: .35rem; width: 1.8rem; height: 1.8rem; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center; text-decoration: none;
+  background: color-mix(in srgb, var(--surface) 85%, transparent); color: var(--text); font-size: .9rem;
+}
+@media (min-width: 900px) { .cover-choice { position: sticky; top: 4.5rem; } }
+/* Cover on the coffee page */
+.cover { display: grid; gap: .6rem; margin-bottom: 1rem; }
+.cover img { width: 100%; max-height: 22rem; object-fit: cover; border-radius: 10px; display: block; }
+.cover .form-actions { margin: 0; align-items: center; }
+.cover label.btn { margin: 0; }
+.coffee-thumb {
+  flex: none; width: 52px; height: 52px; border-radius: 8px; overflow: hidden;
+  background: var(--surface-2); display: flex; align-items: center; justify-content: center;
+}
+.coffee-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.coffee-thumb.placeholder img { width: 55%; height: 55%; object-fit: contain; opacity: .6; }
+.center { text-align: center; }
 form.busy button { opacity: .6; pointer-events: none; }
 form.busy::after { content: attr(data-busy); display: block; margin-top: .6rem; color: var(--muted); }
 

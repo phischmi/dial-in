@@ -23,6 +23,9 @@ pub struct Config {
     /// tests or a gateway.
     pub mistral_base_url: String,
     pub mistral_ocr_model: String,
+    /// Chat model that reads all photos of a scan together and assigns the
+    /// fields (needs vision and structured output).
+    pub mistral_model: String,
 }
 
 /// A credential that never shows up in `Debug` output or logs.
@@ -100,6 +103,8 @@ impl Config {
                 .to_string(),
             mistral_ocr_model: var("DIALIN_MISTRAL_OCR_MODEL")
                 .unwrap_or_else(|| "mistral-ocr-latest".into()),
+            mistral_model: var("DIALIN_MISTRAL_MODEL")
+                .unwrap_or_else(|| "mistral-small-latest".into()),
         })
     }
 
@@ -117,6 +122,7 @@ impl Config {
             mistral_api_key: None,
             mistral_base_url: "http://127.0.0.1:9".into(),
             mistral_ocr_model: "mistral-ocr-latest".into(),
+            mistral_model: "mistral-small-latest".into(),
         }
     }
 

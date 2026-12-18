@@ -100,6 +100,8 @@ async fn serve() -> Result<()> {
         info!("no DIALIN_MISTRAL_API_KEY – cards are entered by hand");
     }
 
+    tokio::spawn(sweep_photos(state.clone()));
+
     let app = web::router(state);
     let listener = tokio::net::TcpListener::bind(cfg.bind)
         .await
@@ -110,6 +112,28 @@ async fn serve() -> Result<()> {
         .await?;
     info!("bye");
     Ok(())
+}
+
+/// Every few hours, delete photo files nothing refers to any more (scans
+/// that were never saved).
+async fn sweep_photos(state: AppState) {
+    let mut tick = tokio::time::interval(Duration::from_secs(6 * 3600));
+    loop {
+        tick.tick().await;
+        let result = async {
+            let keep = db::photo_names(&state.db).await?;
+            state
+                .photos
+                .sweep(&keep, dial_in::photos::SWEEP_GRACE)
+                .await
+        }
+        .await;
+        match result {
+            Ok(0) => {}
+            Ok(n) => info!(count = n, "removed unused photos"),
+            Err(e) => tracing::warn!(error = ?e, "photo cleanup failed"),
+        }
+    }
 }
 
 async fn shutdown_signal() {

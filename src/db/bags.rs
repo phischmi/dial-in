@@ -42,6 +42,17 @@ pub struct BagWithCoffee {
     pub last_shot_at: Option<i64>,
 }
 
+impl BagWithCoffee {
+    /// Picture for the bag card: the coffee's cover, else one of the bag's own.
+    pub fn thumb(&self) -> Option<&str> {
+        self.coffee
+            .photo
+            .as_deref()
+            .or(self.bag.card_photo.as_deref())
+            .or(self.bag.bean_photo.as_deref())
+    }
+}
+
 #[derive(Debug, Clone, Default)]
 pub struct NewBag {
     pub coffee_id: i64,

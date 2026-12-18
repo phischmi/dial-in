@@ -33,6 +33,8 @@ pub fn routes() -> Router<AppState> {
         .route("/coffees/{id}/edit", get(coffees::edit_form))
         .route("/coffees/{id}/delete", post(coffees::delete))
         .route("/coffees/{id}/bags", post(bags::create))
+        .route("/coffees/{id}/photo", post(coffees::upload_photo))
+        .route("/coffees/{id}/photo/delete", post(coffees::delete_photo))
         .route("/scan", get(scan::page).post(scan::upload))
         .route("/bags/{id}", get(bags::detail).post(bags::update))
         .route("/bags/{id}/finished", post(bags::set_finished))
@@ -84,10 +86,11 @@ fn redirect_msg(path: &str, kind: &str, msg: &str) -> Response {
     Redirect::to(&format!("{path}{sep}{q}{frag}")).into_response()
 }
 
-/// A multipart form with one photo; other fields are ignored.
+/// A multipart form with one or more `photo` files; other fields are
+/// ignored.
 #[derive(Debug, Default)]
 struct Upload {
-    photo: Option<Vec<u8>>,
+    photos: Vec<Vec<u8>>,
 }
 
 impl Upload {
@@ -105,11 +108,16 @@ impl Upload {
                     .await
                     .map_err(|e| AppError::BadRequest(e.to_string()))?;
                 if !bytes.is_empty() {
-                    up.photo = Some(bytes.to_vec());
+                    up.photos.push(bytes.to_vec());
                 }
             }
         }
         Ok(up)
+    }
+
+    /// The first photo, for forms that take one.
+    fn photo(self) -> Option<Vec<u8>> {
+        self.photos.into_iter().next()
     }
 }
 
@@ -141,4 +149,34 @@ async fn save_photo(s: &AppState, bytes: &[u8], lang: Lang) -> Result<String, St
         tracing::error!(error = ?e, "storing photo failed");
         lang.tr().photo_failed.to_string()
     })
+}
+
+/// The photos of a card scan as they travel through the review form: their
+/// file names, comma-separated, and the one chosen as cover.
+pub(crate) struct ScanPhotos {
+    /// The chosen cover, if it is one of the scan's photos.
+    pub cover: Option<String>,
+    /// The other photos, to be deleted.
+    pub discard: Vec<String>,
+}
+
+impl ScanPhotos {
+    pub fn parse(list: &str, cover: &str) -> Self {
+        let mut names: Vec<String> = list
+            .split(',')
+            .map(str::trim)
+            .filter(|n| photos::valid_name(n).is_some())
+            .map(str::to_string)
+            .collect();
+        names.dedup();
+        names.truncate(photos::MAX_SCAN);
+        let cover = names
+            .iter()
+            .position(|n| n == cover)
+            .map(|i| names.remove(i));
+        Self {
+            cover,
+            discard: names,
+        }
+    }
 }

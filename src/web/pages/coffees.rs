@@ -3,12 +3,12 @@
 use askama::Template;
 use axum::{
     Form,
-    extract::{Path, Query, State},
+    extract::{Multipart, Path, Query, State},
     response::Response,
 };
 use serde::Deserialize;
 
-use super::{Flash, redirect_ok, render};
+use super::{Flash, ScanPhotos, Upload, redirect_err, redirect_ok, render, save_photo};
 use crate::{
     app::AppState,
     db::{
@@ -104,7 +104,10 @@ pub struct FormPage {
     pub c: CoffeeInput,
     /// For a new coffee: the first bag.
     pub roast_date: String,
-    pub card_photo: String,
+    /// Photos of a scan, to choose the cover from.
+    pub photos: Vec<String>,
+    /// The chosen cover; empty keeps a known coffee's current one.
+    pub cover: String,
     /// A scan found a coffee that is already known.
     pub known: Option<Coffee>,
     /// The scan ran (so the fields came from OCR).
@@ -123,7 +126,8 @@ impl FormPage {
             id: None,
             c: CoffeeInput::default(),
             roast_date: String::new(),
-            card_photo: String::new(),
+            photos: Vec::new(),
+            cover: String::new(),
             known: None,
             scanned: false,
             error: None,
@@ -156,8 +160,11 @@ pub struct CreateForm {
     coffee: CoffeeInput,
     #[serde(default)]
     roast_date: String,
+    /// From a scan: its photos, comma-separated, and the chosen cover.
     #[serde(default)]
-    card_photo: String,
+    photos: String,
+    #[serde(default)]
+    cover: String,
 }
 
 pub async fn create(
@@ -170,18 +177,21 @@ pub async fn create(
         let mut page = FormPage::new(lang);
         page.c = c;
         page.roast_date = f.roast_date;
-        page.card_photo = f.card_photo;
+        let scan = ScanPhotos::parse(&f.photos, &f.cover);
+        page.cover = scan.cover.clone().unwrap_or_default();
+        page.photos = scan.cover.into_iter().chain(scan.discard).collect();
+        page.scanned = !page.photos.is_empty();
         page.error = Some(lang.tr().coffee_name_required.into());
         return render(&page);
     }
-    let id = db::coffees::create(&s.db, &c).await?;
-    let card_photo = Some(f.card_photo).filter(|p| crate::photos::valid_name(p).is_some());
+    let scan = ScanPhotos::parse(&f.photos, &f.cover);
+    let id = db::coffees::create(&s.db, &c, scan.cover.as_deref()).await?;
+    s.photos.remove(&scan.discard).await;
     let bag = db::bags::create(
         &s.db,
         &NewBag {
             coffee_id: id,
             roast_date: parse_date(Some(&f.roast_date)),
-            card_photo,
             ..Default::default()
         },
     )
@@ -220,4 +230,44 @@ pub async fn delete(
     let photos = db::coffees::delete(&s.db, id).await?;
     s.photos.remove(&photos).await;
     Ok(redirect_ok("/coffees", lang.tr().coffee_deleted))
+}
+
+/// `POST /coffees/{id}/photo`: set or replace the cover photo.
+pub async fn upload_photo(
+    State(s): State<AppState>,
+    lang: Lang,
+    Path(id): Path<i64>,
+    multipart: Multipart,
+) -> AppResult<Response> {
+    db::coffees::get(&s.db, id)
+        .await?
+        .ok_or(AppError::NotFound)?;
+    let back = format!("/coffees/{id}");
+    let Some(bytes) = Upload::read(multipart).await?.photo() else {
+        return Ok(redirect_err(&back, lang.tr().photo_missing));
+    };
+    let name = match save_photo(&s, &bytes, lang).await {
+        Ok(n) => n,
+        Err(msg) => return Ok(redirect_err(&back, &msg)),
+    };
+    let old = db::coffees::set_photo(&s.db, id, Some(&name)).await?;
+    s.photos.remove(&old.into_iter().collect::<Vec<_>>()).await;
+    Ok(redirect_ok(&back, lang.tr().photo_saved))
+}
+
+/// `POST /coffees/{id}/photo/delete`: remove the cover photo.
+pub async fn delete_photo(
+    State(s): State<AppState>,
+    lang: Lang,
+    Path(id): Path<i64>,
+) -> AppResult<Response> {
+    db::coffees::get(&s.db, id)
+        .await?
+        .ok_or(AppError::NotFound)?;
+    let old = db::coffees::set_photo(&s.db, id, None).await?;
+    s.photos.remove(&old.into_iter().collect::<Vec<_>>()).await;
+    Ok(redirect_ok(
+        &format!("/coffees/{id}"),
+        lang.tr().photo_removed,
+    ))
 }

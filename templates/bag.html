@@ -96,14 +96,18 @@
   <div class="card">
     <h2>{{ t.photos }}</h2>
     <div class="photo-pair">
+      {% if let Some(p) = coffee.photo %}
       <div class="photo-slot">
-        {% if let Some(p) = bag.card_photo %}
-        <a href="/photos/{{ p }}" target="_blank" rel="noopener"><img src="/photos/{{ p }}" alt="{{ t.card_photo }}" loading="lazy"></a>
-        {% endif %}
-        <form method="post" action="/bags/{{ bag.id }}/photo/card" enctype="multipart/form-data" class="upload auto-submit">
-          <label class="btn sm">{{ t.card_photo }}<input name="photo" type="file" accept="image/*" capture="environment" data-resize hidden></label>
-        </form>
+        <a href="/photos/{{ p }}" target="_blank" rel="noopener"><img src="/photos/{{ p }}" alt="{{ t.cover_photo }}" loading="lazy"></a>
+        <a class="btn sm" href="/coffees/{{ coffee.id }}">{{ t.cover_photo }}</a>
       </div>
+      {% endif %}
+      {% if let Some(p) = bag.card_photo %}
+      <div class="photo-slot">
+        <a href="/photos/{{ p }}" target="_blank" rel="noopener"><img src="/photos/{{ p }}" alt="{{ t.card_photo }}" loading="lazy"></a>
+        <span class="muted small center">{{ t.card_photo }}</span>
+      </div>
+      {% endif %}
       <div class="photo-slot">
         {% if let Some(p) = bag.bean_photo %}
         <a href="/photos/{{ p }}" target="_blank" rel="noopener"><img src="/photos/{{ p }}" alt="{{ t.bean_photo }}" loading="lazy"></a>

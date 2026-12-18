@@ -33,6 +33,18 @@ pub fn now() -> i64 {
     chrono::Utc::now().timestamp()
 }
 
+/// Every photo file the database refers to.
+pub async fn photo_names(db: &Db) -> Result<std::collections::HashSet<String>> {
+    let names: Vec<String> = sqlx::query_scalar(
+        "SELECT photo FROM coffees WHERE photo IS NOT NULL \
+         UNION SELECT card_photo FROM bags WHERE card_photo IS NOT NULL \
+         UNION SELECT bean_photo FROM bags WHERE bean_photo IS NOT NULL",
+    )
+    .fetch_all(db)
+    .await?;
+    Ok(names.into_iter().collect())
+}
+
 /// Open (and create) the database and run migrations.
 pub async fn connect(database_url: &str) -> Result<Db> {
     let opts = SqliteConnectOptions::from_str(database_url)
