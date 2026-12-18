@@ -1,6 +1,13 @@
-//! Card OCR through Mistral: `POST /v1/ocr` with a document annotation in a
-//! JSON schema, so the card's fields come back structured. The user always
-//! reviews them in the coffee form before anything is saved.
+//! Reading a coffee's card through Mistral, in two steps:
+//!
+//! 1. `POST /v1/ocr` per photo (in parallel): the printed text as markdown.
+//! 2. One `POST /v1/chat/completions` with all photos and their texts, so a
+//!    vision model looks at everything together before it assigns the fields
+//!    (which name is the roaster, which the coffee, which date the roast
+//!    date). The answer is forced into a JSON schema.
+//!
+//! The user always reviews the fields in the coffee form before anything is
+//! saved.
 
 use std::time::Duration;
 
@@ -20,6 +27,7 @@ pub struct Ocr {
     http: reqwest::Client,
     key: Option<Secret>,
     base_url: String,
+    ocr_model: String,
     model: String,
 }
 
@@ -31,9 +39,27 @@ pub struct CardScan {
     pub roast_date: Option<String>,
 }
 
-const PROMPT: &str = "This is a photo of a card that a coffee roaster ships with a bag of \
-coffee. Extract the fields of the schema. Copy names (coffee, roaster, farm, region, variety) \
-exactly as printed. Use null for anything the card does not state; do not guess.";
+const PROMPT: &str = "You get photos that a user took of one coffee they bought from a \
+roaster: usually the card shipped with it (front and back), the bag, sometimes the roasted \
+beans. Each photo comes with the text an OCR read from it, which is more exact than your own \
+reading for small print. Fill in the fields of the schema for this one coffee.
+
+Look at all photos together first and work out what each piece of text is, then decide:
+- roaster: the company that roasted and sells the coffee – its logo, brand, website, address \
+or 'roasted by'. It is never the farm, producer, cooperative, washing station or importer, \
+even when their name is printed large.
+- name: what the roaster calls this coffee, e.g. the farm, lot, region or blend name.
+- When photos disagree, prefer the more specific and more legible one. Information that \
+appears on several photos is more reliable.
+- roast_date: the roasting date only, not a best-before or packing date. Dates like \
+05.12.26 are day.month.year.
+- roast_level: as stated or shown on the card; if nothing states it but a photo shows the \
+roasted beans, judge it from their colour.
+- Copy names (coffee, roaster, farm, region, variety) exactly as printed.
+- Use null for anything the photos do not state. Do not guess.";
+
+/// Most photos one chat request takes (Mistral allows 8).
+const MAX_IMAGES: usize = 8;
 
 /// The JSON schema of the annotation. Strict mode wants every property
 /// required; missing values come back as null.
@@ -78,8 +104,24 @@ fn schema() -> Value {
 struct OcrResponse {
     #[serde(default)]
     pages: Vec<OcrPage>,
-    /// A JSON string with the annotation.
-    document_annotation: Option<String>,
+}
+
+#[derive(Debug, Deserialize)]
+struct ChatResponse {
+    #[serde(default)]
+    choices: Vec<ChatChoice>,
+}
+
+#[derive(Debug, Deserialize)]
+struct ChatChoice {
+    message: ChatMessage,
+}
+
+#[derive(Debug, Deserialize)]
+struct ChatMessage {
+    /// The JSON answer.
+    #[serde(default)]
+    content: Value,
 }
 
 #[derive(Debug, Deserialize)]
@@ -141,49 +183,6 @@ fn text(v: Option<String>) -> String {
         .unwrap_or_default()
 }
 
-impl CardScan {
-    /// Combine the scans of several photos of one coffee (front and back of
-    /// the card, the bag): each field from the first photo that has it, the
-    /// texts of all photos one after another.
-    pub fn merge(scans: Vec<CardScan>) -> CardScan {
-        fn text(out: &mut String, v: String) {
-            if out.is_empty() {
-                *out = v;
-            }
-        }
-        fn opt<T>(out: &mut Option<T>, v: Option<T>) {
-            if out.is_none() {
-                *out = v;
-            }
-        }
-        let mut m = CardScan::default();
-        let mut texts = Vec::new();
-        for s in scans {
-            let (o, c) = (&mut m.coffee, s.coffee);
-            text(&mut o.roaster, c.roaster);
-            text(&mut o.name, c.name);
-            text(&mut o.country, c.country);
-            text(&mut o.region, c.region);
-            text(&mut o.producer, c.producer);
-            text(&mut o.variety, c.variety);
-            text(&mut o.process, c.process);
-            opt(&mut o.altitude_m, c.altitude_m);
-            opt(&mut o.roast_level, c.roast_level);
-            text(&mut o.tasting_notes, c.tasting_notes);
-            opt(&mut o.recipe_dose_g, c.recipe_dose_g);
-            opt(&mut o.recipe_yield_g, c.recipe_yield_g);
-            opt(&mut o.recipe_time_s, c.recipe_time_s);
-            opt(&mut o.recipe_temp_c, c.recipe_temp_c);
-            opt(&mut m.roast_date, s.roast_date);
-            if !c.card_text.is_empty() {
-                texts.push(c.card_text);
-            }
-        }
-        m.coffee.card_text = texts.join("\n\n---\n\n");
-        m
-    }
-}
-
 /// Turn the annotation and page text into form values.
 fn to_scan(a: Annotation, card_text: String) -> CardScan {
     let roast_date = a
@@ -218,12 +217,13 @@ impl Ocr {
         crate::util::init_crypto();
         Ok(Self {
             http: reqwest::Client::builder()
-                .timeout(Duration::from_secs(90))
+                .timeout(Duration::from_secs(120))
                 .user_agent(concat!("dial-in/", env!("CARGO_PKG_VERSION")))
                 .build()?,
             key: cfg.mistral_api_key.clone(),
             base_url: cfg.mistral_base_url.clone(),
-            model: cfg.mistral_ocr_model.clone(),
+            ocr_model: cfg.mistral_ocr_model.clone(),
+            model: cfg.mistral_model.clone(),
         })
     }
 
@@ -231,59 +231,102 @@ impl Ocr {
         self.key.is_some()
     }
 
-    /// Read several photos of one coffee at once and merge what they show.
-    /// Photos that fail are skipped; an error only if none could be read.
-    pub async fn scan_all(&self, images: &[Vec<u8>]) -> Result<CardScan> {
+    /// Read the photos of one coffee: the text of each, then all of them
+    /// together into the form's fields.
+    pub async fn scan(&self, images: &[Vec<u8>]) -> Result<CardScan> {
+        let images = &images[..images.len().min(MAX_IMAGES)];
         let mut jobs = tokio::task::JoinSet::new();
         for (i, img) in images.iter().enumerate() {
             let (ocr, img) = (self.clone(), img.clone());
-            jobs.spawn(async move { (i, ocr.scan(&img).await) });
+            jobs.spawn(async move { (i, ocr.read_text(&img).await) });
         }
-        let mut done = Vec::with_capacity(images.len());
-        let mut first_err = None;
+        // A photo the OCR fails on still goes to the model, without text.
+        let mut texts = vec![String::new(); images.len()];
         while let Some(joined) = jobs.join_next().await {
             match joined.context("OCR task failed")? {
-                (i, Ok(scan)) => done.push((i, scan)),
+                (i, Ok(t)) => texts[i] = t,
                 (i, Err(e)) => {
-                    tracing::warn!(photo = i + 1, error = ?e, "card OCR failed for one photo");
-                    first_err.get_or_insert(e);
+                    tracing::warn!(photo = i + 1, error = ?e, "OCR failed for one photo")
                 }
             }
         }
-        if done.is_empty() {
-            return Err(first_err.unwrap_or_else(|| anyhow::anyhow!("no photo to read")));
-        }
-        // Keep the order the photos were taken in.
-        done.sort_by_key(|(i, _)| *i);
-        Ok(CardScan::merge(done.into_iter().map(|(_, s)| s).collect()))
+        let annotation = self.assign(images, &texts).await?;
+        Ok(to_scan(annotation, card_text(&texts)))
     }
 
-    /// Read one photo.
-    pub async fn scan(&self, image: &[u8]) -> Result<CardScan> {
-        let Some(key) = &self.key else {
-            bail!("no Mistral API key configured");
-        };
-        let fmt = Format::sniff(image).context("not a JPEG, PNG or WebP image")?;
+    /// Step 1: the printed text of one photo, as markdown.
+    async fn read_text(&self, image: &[u8]) -> Result<String> {
+        let body = json!({
+            "model": self.ocr_model,
+            "document": { "type": "image_url", "image_url": data_url(image)? },
+        });
+        let r: OcrResponse = self.post("/v1/ocr", &body).await?;
+        Ok(r.pages
+            .iter()
+            .map(|p| p.markdown.trim())
+            .filter(|t| !t.is_empty())
+            .collect::<Vec<_>>()
+            .join("\n\n"))
+    }
+
+    /// Step 2: all photos and their texts in one request; the model assigns
+    /// the fields looking at everything at once.
+    async fn assign(&self, images: &[Vec<u8>], texts: &[String]) -> Result<Annotation> {
+        let mut content = vec![json!({
+            "type": "text",
+            "text": format!("{} photo(s) of the same coffee follow.", images.len()),
+        })];
+        for (i, (img, text)) in images.iter().zip(texts).enumerate() {
+            let text = if text.is_empty() {
+                "(no text recognised)"
+            } else {
+                text.as_str()
+            };
+            content.push(json!({
+                "type": "text",
+                "text": format!("Photo {n}. OCR text:\n{text}", n = i + 1),
+            }));
+            content.push(json!({ "type": "image_url", "image_url": data_url(img)? }));
+        }
         let body = json!({
             "model": self.model,
-            "document": {
-                "type": "image_url",
-                "image_url": format!("data:{};base64,{}", fmt.mime(), STANDARD.encode(image)),
-            },
-            "document_annotation_format": {
+            "temperature": 0,
+            "messages": [
+                { "role": "system", "content": PROMPT },
+                { "role": "user", "content": content },
+            ],
+            "response_format": {
                 "type": "json_schema",
                 "json_schema": { "name": "coffee_card", "strict": true, "schema": schema() },
             },
-            "document_annotation_prompt": PROMPT,
         });
+        let r: ChatResponse = self.post("/v1/chat/completions", &body).await?;
+        let content = r
+            .choices
+            .into_iter()
+            .next()
+            .map(|c| c.message.content)
+            .context("empty answer from the model")?;
+        // The answer is a JSON string; some proxies hand it back parsed.
+        let parsed = match content {
+            Value::String(s) => serde_json::from_str(&s),
+            other => serde_json::from_value(other),
+        };
+        parsed.context("the model's answer does not match the schema")
+    }
+
+    async fn post<T: serde::de::DeserializeOwned>(&self, path: &str, body: &Value) -> Result<T> {
+        let Some(key) = &self.key else {
+            bail!("no Mistral API key configured");
+        };
         let resp = self
             .http
-            .post(format!("{}/v1/ocr", self.base_url))
+            .post(format!("{}{path}", self.base_url))
             .bearer_auth(&key.0)
-            .json(&body)
+            .json(body)
             .send()
             .await
-            .context("Mistral OCR not reachable")?;
+            .context("Mistral API not reachable")?;
         let status = resp.status();
         if !status.is_success() {
             let detail: String = resp
@@ -293,25 +336,31 @@ impl Ocr {
                 .chars()
                 .take(300)
                 .collect();
-            bail!("Mistral OCR answered HTTP {status}: {detail}");
+            bail!("Mistral {path} answered HTTP {status}: {detail}");
         }
-        let r: OcrResponse = resp.json().await.context("unexpected OCR response")?;
-        let card_text = r
-            .pages
-            .iter()
-            .map(|p| p.markdown.trim())
-            .filter(|t| !t.is_empty())
-            .collect::<Vec<_>>()
-            .join("\n\n");
-        let annotation = match r.document_annotation.as_deref() {
-            Some(s) if !s.trim().is_empty() => serde_json::from_str(s).unwrap_or_else(|e| {
-                tracing::warn!(error = %e, "OCR annotation is not valid JSON");
-                Annotation::default()
-            }),
-            _ => Annotation::default(),
-        };
-        Ok(to_scan(annotation, card_text))
+        resp.json()
+            .await
+            .with_context(|| format!("unexpected answer from Mistral {path}"))
     }
+}
+
+fn data_url(image: &[u8]) -> Result<String> {
+    let fmt = Format::sniff(image).context("not a JPEG, PNG or WebP image")?;
+    Ok(format!(
+        "data:{};base64,{}",
+        fmt.mime(),
+        STANDARD.encode(image)
+    ))
+}
+
+/// The texts of all photos, kept with the coffee for reference.
+fn card_text(texts: &[String]) -> String {
+    let parts: Vec<&str> = texts
+        .iter()
+        .map(|t| t.trim())
+        .filter(|t| !t.is_empty())
+        .collect();
+    parts.join("\n\n---\n\n")
 }
 
 #[cfg(test)]
@@ -369,32 +418,16 @@ mod tests {
     }
 
     #[test]
-    fn merge_takes_each_field_from_the_first_photo_that_has_it() {
-        let front = CardScan {
-            coffee: CoffeeInput {
-                name: "Kiamabara AA".into(),
-                country: "Kenya".into(),
-                card_text: "# Kiamabara AA".into(),
-                ..Default::default()
-            },
-            roast_date: None,
-        };
-        let back = CardScan {
-            coffee: CoffeeInput {
-                name: "Kiamabara".into(),
-                variety: "SL28".into(),
-                recipe_dose_g: Some(18.0),
-                card_text: "Brew: 18 g".into(),
-                ..Default::default()
-            },
-            roast_date: Some("2026-12-01".into()),
-        };
-        let m = CardScan::merge(vec![front, back]);
-        assert_eq!(m.coffee.name, "Kiamabara AA");
-        assert_eq!(m.coffee.country, "Kenya");
-        assert_eq!(m.coffee.variety, "SL28");
-        assert_eq!(m.coffee.recipe_dose_g, Some(18.0));
-        assert_eq!(m.roast_date.as_deref(), Some("2026-12-01"));
-        assert_eq!(m.coffee.card_text, "# Kiamabara AA\n\n---\n\nBrew: 18 g");
+    fn card_text_joins_the_photos() {
+        let texts = ["# Front".to_string(), " ".into(), "Back\n".into()];
+        assert_eq!(card_text(&texts), "# Front\n\n---\n\nBack");
+    }
+
+    #[test]
+    fn prompt_and_schema_agree() {
+        for field in ["roaster", "name", "roast_date", "roast_level"] {
+            assert!(PROMPT.contains(field), "{field}");
+            assert!(schema()["properties"].get(field).is_some(), "{field}");
+        }
     }
 }

@@ -27,9 +27,18 @@ NAS (a few MB of RAM) and installs on the phone as a web app.
 ### Scan card
 
 *Scan card* takes up to four photos, e.g. front and back of the card and the
-bag (the browser scales them down first). Each goes to Mistral OCR with a JSON
-schema of the card's fields; every field is taken from the first photo that
-shows it. The result opens in the coffee form for review, where you also pick
+bag (the browser scales them down first), and reads them in two steps:
+
+1. Mistral OCR reads the printed text of each photo.
+2. One request to a Mistral chat model with vision (`DIALIN_MISTRAL_MODEL`,
+   default `mistral-medium-latest`) gets all photos with their texts and
+   fills a JSON schema of the card's fields. It looks at everything together
+   before assigning anything: the roaster is the company behind the logo or
+   website, not the farm printed in large letters; a best-before date is not
+   the roast date; if a photo shows the beans, it judges the roast level from
+   their colour.
+
+The result opens in the coffee form for review, where you also pick
 one photo as the coffee's cover; the others are deleted when you press
 *Save*, and nothing is saved before. If the coffee is already known (same
 roaster and name), dial-in offers to add a new bag to it instead, keeping its

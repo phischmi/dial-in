@@ -74,7 +74,7 @@ pub async fn upload(
     page.cover = names[0].clone();
     page.photos = names;
     if s.ocr.configured() {
-        match s.ocr.scan_all(&up.photos).await {
+        match s.ocr.scan(&up.photos).await {
             Ok(scan) => {
                 page.scanned = true;
                 page.roast_date = scan.roast_date.unwrap_or_default();

@@ -348,25 +348,38 @@ async fn cover_photo_on_the_coffee_page() {
     assert!(!photo_exists(&t, &second));
 }
 
-/// Mistral stand-in: answers `/v1/ocr` with a fixed annotation and records
-/// the request.
-async fn fake_mistral() -> (
-    String,
-    std::sync::Arc<std::sync::Mutex<Vec<serde_json::Value>>>,
-) {
+/// Requests the Mistral stand-in received: (path, JSON body).
+type Seen = std::sync::Arc<std::sync::Mutex<Vec<(String, serde_json::Value)>>>;
+
+/// Mistral stand-in: `/v1/ocr` answers with a different text per photo,
+/// `/v1/chat/completions` with a fixed annotation; both record the request.
+async fn fake_mistral() -> (String, Seen) {
     use axum::{Json, Router, routing::post};
-    let seen = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
-    let seen2 = seen.clone();
-    let app = Router::new().route(
-        "/v1/ocr",
-        post(move |Json(req): Json<serde_json::Value>| {
-            let seen = seen2.clone();
-            async move {
-                seen.lock().unwrap().push(req);
-                Json(serde_json::json!({
-                    "pages": [{ "index": 0, "markdown": "# Kiamabara AA\nKenya, Nyeri" }],
-                    "model": "mistral-ocr-latest",
-                    "document_annotation": serde_json::json!({
+    let seen: Seen = Default::default();
+    let (s1, s2) = (seen.clone(), seen.clone());
+    let app = Router::new()
+        .route(
+            "/v1/ocr",
+            post(move |Json(req): Json<serde_json::Value>| {
+                let seen = s1.clone();
+                async move {
+                    let mut seen = seen.lock().unwrap();
+                    seen.push(("ocr".into(), req));
+                    let n = seen.len();
+                    Json(serde_json::json!({
+                        "pages": [{ "index": 0, "markdown": format!("text of photo {n}") }],
+                        "model": "mistral-ocr-latest",
+                    }))
+                }
+            }),
+        )
+        .route(
+            "/v1/chat/completions",
+            post(move |Json(req): Json<serde_json::Value>| {
+                let seen = s2.clone();
+                async move {
+                    seen.lock().unwrap().push(("chat".into(), req));
+                    let answer = serde_json::json!({
                         "name": "Kiamabara AA",
                         "roaster": "Röstwerk",
                         "country": "Kenya",
@@ -382,11 +395,16 @@ async fn fake_mistral() -> (
                         "recipe_yield_g": 40,
                         "recipe_time_s": 28,
                         "recipe_temp_c": 93
-                    }).to_string()
-                }))
-            }
-        }),
-    );
+                    });
+                    Json(serde_json::json!({
+                        "choices": [{
+                            "index": 0,
+                            "message": { "role": "assistant", "content": answer.to_string() },
+                        }],
+                    }))
+                }
+            }),
+        );
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let addr = listener.local_addr().unwrap();
     tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
@@ -406,9 +424,12 @@ async fn scan_with_mistral_prefills_the_form() {
     assert!(html.contains(r#"value="SL28, SL34""#));
     assert!(html.contains(r#"value="2026-12-01""#));
     assert!(html.contains(r#"<option value="2" selected>"#));
+    assert!(html.contains("text of photo 1"), "OCR texts are kept");
 
-    assert_eq!(seen.lock().unwrap().len(), 2, "one OCR request per photo");
-    let req = seen.lock().unwrap()[0].clone();
+    let seen = std::mem::take(&mut *seen.lock().unwrap());
+    let (ocr, chat): (Vec<_>, Vec<_>) = seen.into_iter().partition(|(p, _)| p == "ocr");
+    assert_eq!(ocr.len(), 2, "one OCR request per photo");
+    let req = &ocr[0].1;
     assert_eq!(req["model"], "mistral-ocr-latest");
     assert_eq!(req["document"]["type"], "image_url");
     assert!(
@@ -417,10 +438,17 @@ async fn scan_with_mistral_prefills_the_form() {
             .unwrap()
             .starts_with("data:image/jpeg;base64,")
     );
-    assert_eq!(
-        req["document_annotation_format"]["json_schema"]["strict"],
-        true
-    );
+
+    // One request assigns the fields, with every photo and every text.
+    assert_eq!(chat.len(), 1);
+    let req = &chat[0].1;
+    assert_eq!(req["model"], "mistral-medium-latest");
+    assert_eq!(req["response_format"]["json_schema"]["strict"], true);
+    let parts = req["messages"][1]["content"].as_array().unwrap();
+    let images = parts.iter().filter(|p| p["type"] == "image_url").count();
+    assert_eq!(images, 2);
+    let text: String = parts.iter().filter_map(|p| p["text"].as_str()).collect();
+    assert!(text.contains("text of photo 1") && text.contains("text of photo 2"));
 
     // Saved once, the next scan of the same card offers a new bag instead.
     add_coffee_from_scan(&app).await;
