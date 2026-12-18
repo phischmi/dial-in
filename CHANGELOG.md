@@ -1,8 +1,9 @@
 # Changelog
 
-## 0.3.0
+## 0.2.1
 
-- Settings: choose how scan photos are read – *OCR + model* (Mistral OCR reads the text of each photo first, most exact) or *Model only* (the model reads the photos itself; cheaper, no card text kept). The models are still set in `.env`.
+- Settings: choose how scan photos are read – *OCR + model* (Mistral OCR reads the text of each photo first; more exact) or *Model only* (the model reads the photos itself; no card text kept). The models are still set in `.env`.
+- README and `.env.example` say which kind of model each setting needs.
 
 ## 0.2.0
 
