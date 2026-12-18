@@ -119,7 +119,6 @@ pub struct Tr {
     pub cover_hint: &'static str,
     pub cover_keep: &'static str,
     pub photo_add_more: &'static str,
-    pub scan_photos_hint: &'static str,
     pub shots: &'static str,
     pub shot_new: &'static str,
     pub no_shots: &'static str,
@@ -194,6 +193,7 @@ pub struct Tr {
     pub bag_count: fn(i64) -> String,
     pub scan_known: fn(&str) -> String,
     pub photos_too_many: fn(usize) -> String,
+    pub scan_photos_hint: fn(usize) -> String,
     pub reco_sensitivity: fn(&str) -> String,
     pub shot_grind_out_of_range: fn(&str, &str) -> String,
 }

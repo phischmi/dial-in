@@ -534,7 +534,7 @@ table.shots td { vertical-align: middle; }
 .photo-slot img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 8px; display: block; }
 .photo-slot label { margin: 0; justify-content: center; }
 .dropzone.compact { min-height: 4.5rem; }
-.thumbs { display: grid; gap: .6rem; grid-template-columns: repeat(4, minmax(0, 1fr)); margin-bottom: .8rem; }
+.thumbs { display: grid; gap: .5rem; grid-template-columns: repeat(5, minmax(0, 1fr)); margin-bottom: .8rem; }
 .thumb { position: relative; }
 .thumb img { width: 100%; aspect-ratio: 3 / 4; object-fit: cover; border-radius: 8px; display: block; border: 1px solid var(--border); }
 .thumb-remove {

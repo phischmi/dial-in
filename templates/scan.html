@@ -9,8 +9,8 @@
       <div class="thumbs" data-thumbs-for="photo" data-remove-label="{{ t.delete }}" hidden></div>
       <label class="dropzone" for="photo">
         <span class="dropzone-text" data-more="{{ t.photo_add_more }}">{{ t.take_photo }}</span>
-        <span class="hint m0">{{ t.scan_photos_hint }}</span>
-        <input id="photo" name="photo" type="file" accept="image/*" multiple required data-resize data-max="4">
+        <span class="hint m0">{{ (t.scan_photos_hint)(max_photos.clone()) }}</span>
+        <input id="photo" name="photo" type="file" accept="image/*" multiple required data-resize data-max="{{ max_photos }}">
       </label>
       <div class="form-actions mt">
         <button class="primary big-btn" type="submit">{% if ocr %}{{ t.scan_button }}{% else %}{{ t.continue_label }}{% endif %}</button>

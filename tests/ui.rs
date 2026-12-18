@@ -230,8 +230,8 @@ async fn scan_without_key_keeps_the_photo() {
         "offers the photo as cover"
     );
 
-    // Five photos are too many.
-    let resp = post_photos(&app, "/scan", &[JPEG; 5]).await;
+    // Six photos are too many.
+    let resp = post_photos(&app, "/scan", &[JPEG; 6]).await;
     assert!(location(&resp).contains("err="));
 }
 
@@ -442,7 +442,7 @@ async fn scan_with_mistral_prefills_the_form() {
     // One request assigns the fields, with every photo and every text.
     assert_eq!(chat.len(), 1);
     let req = &chat[0].1;
-    assert_eq!(req["model"], "mistral-medium-latest");
+    assert_eq!(req["model"], "mistral-small-latest");
     assert_eq!(req["response_format"]["json_schema"]["strict"], true);
     let parts = req["messages"][1]["content"].as_array().unwrap();
     let images = parts.iter().filter(|p| p["type"] == "image_url").count();

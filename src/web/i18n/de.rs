@@ -115,7 +115,6 @@ pub static TR: Tr = Tr {
     cover_hint: "Tippe auf das Foto, das als Titelbild der Bohne bleiben soll. Die anderen werden beim Speichern gelöscht.",
     cover_keep: "Bisheriges Titelbild behalten",
     photo_add_more: "Weiteres Foto hinzufügen",
-    scan_photos_hint: "Bis zu 4 Fotos, z. B. Vorder- und Rückseite der Karte oder die Tüte.",
     shots: "Shots",
     shot_new: "Shot eintragen",
     no_shots: "Noch keine Shots.",
@@ -237,6 +236,11 @@ pub static TR: Tr = Tr {
     },
     scan_known: |name| format!("„{name}“ kennst du schon. Ist das eine neue Tüte davon?"),
     photos_too_many: |max| format!("Höchstens {max} Fotos auf einmal."),
+    scan_photos_hint: |max| {
+        format!(
+            "Bis zu {max} Fotos, z. B. Vorder- und Rückseite der Karte, die Tüte und die Bohnen."
+        )
+    },
     reco_sensitivity: |s| format!("≈ {s} s pro Skalenstufe"),
     shot_grind_out_of_range: |min, max| {
         format!("Der Mahlgrad muss auf diesem Setup zwischen {min} und {max} liegen.")

@@ -115,7 +115,6 @@ pub static TR: Tr = Tr {
     cover_hint: "Tap the photo to keep as the coffee's cover. The others are deleted when you save.",
     cover_keep: "Keep current cover",
     photo_add_more: "Add another photo",
-    scan_photos_hint: "Up to 4 photos, e.g. front and back of the card or the bag.",
     shots: "Shots",
     shot_new: "Log a shot",
     no_shots: "No shots yet.",
@@ -237,6 +236,9 @@ pub static TR: Tr = Tr {
     },
     scan_known: |name| format!("You already have “{name}”. Is this a new bag of it?"),
     photos_too_many: |max| format!("At most {max} photos at once."),
+    scan_photos_hint: |max| {
+        format!("Up to {max} photos, e.g. front and back of the card, the bag and the beans.")
+    },
     reco_sensitivity: |s| format!("≈ {s} s per step on the dial"),
     shot_grind_out_of_range: |min, max| {
         format!("The grind must be between {min} and {max} on this setup.")

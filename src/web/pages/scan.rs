@@ -1,4 +1,4 @@
-//! Card scan: up to four photos → Mistral OCR → prefilled coffee form for
+//! Card scan: up to five photos → Mistral OCR → prefilled coffee form for
 //! review, where one photo is chosen as the coffee's cover. Without an API
 //! key the photos are kept for that choice and the form starts empty.
 
@@ -26,6 +26,7 @@ struct ScanPage {
     nav: &'static str,
     flash: Flash,
     ocr: bool,
+    max_photos: usize,
 }
 
 pub async fn page(
@@ -41,6 +42,7 @@ pub async fn page(
         nav: "scan",
         flash,
         ocr: s.ocr.configured(),
+        max_photos: MAX_SCAN,
     })
 }
 

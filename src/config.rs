@@ -104,7 +104,7 @@ impl Config {
             mistral_ocr_model: var("DIALIN_MISTRAL_OCR_MODEL")
                 .unwrap_or_else(|| "mistral-ocr-latest".into()),
             mistral_model: var("DIALIN_MISTRAL_MODEL")
-                .unwrap_or_else(|| "mistral-medium-latest".into()),
+                .unwrap_or_else(|| "mistral-small-latest".into()),
         })
     }
 
@@ -122,7 +122,7 @@ impl Config {
             mistral_api_key: None,
             mistral_base_url: "http://127.0.0.1:9".into(),
             mistral_ocr_model: "mistral-ocr-latest".into(),
-            mistral_model: "mistral-medium-latest".into(),
+            mistral_model: "mistral-small-latest".into(),
         }
     }
 

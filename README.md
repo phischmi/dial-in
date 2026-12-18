@@ -26,12 +26,12 @@ NAS (a few MB of RAM) and installs on the phone as a web app.
 
 ### Scan card
 
-*Scan card* takes up to four photos, e.g. front and back of the card and the
-bag (the browser scales them down first), and reads them in two steps:
+*Scan card* takes up to five photos, e.g. front and back of the card, the bag
+and the beans (the browser scales them down first), and reads them in two steps:
 
 1. Mistral OCR reads the printed text of each photo.
 2. One request to a Mistral chat model with vision (`DIALIN_MISTRAL_MODEL`,
-   default `mistral-medium-latest`) gets all photos with their texts and
+   default `mistral-small-latest`) gets all photos with their texts and
    fills a JSON schema of the card's fields. It looks at everything together
    before assigning anything: the roaster is the company behind the logo or
    website, not the farm printed in large letters; a best-before date is not

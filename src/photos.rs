@@ -13,8 +13,9 @@ use crate::util::random_token;
 /// Upper limit for one photo.
 pub const MAX_BYTES: usize = 12 * 1024 * 1024;
 
-/// Photos read together in one card scan (e.g. front and back).
-pub const MAX_SCAN: usize = 4;
+/// Photos read together in one card scan (e.g. front and back of the
+/// card, the bag, the beans).
+pub const MAX_SCAN: usize = 5;
 
 /// Unreferenced photos younger than this are kept: they may belong to a
 /// scan whose form is still open.
