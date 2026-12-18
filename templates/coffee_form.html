@@ -6,22 +6,39 @@
 {% if let Some(k) = known %}
 <div class="alert warn">
   <p class="m0">{{ (t.scan_known)(k.name.as_str()) }}</p>
-  <form method="post" action="/coffees/{{ k.id }}/bags" class="form-actions mt-s">
-    <input type="hidden" name="roast_date" value="{{ roast_date }}">
-    <input type="hidden" name="card_photo" value="{{ card_photo }}">
-    <button class="primary" type="submit">{{ t.scan_add_bag }}</button>
+  <div class="form-actions mt-s">
+    <button class="primary" type="submit" form="coffee-form" formaction="/coffees/{{ k.id }}/bags" formnovalidate>{{ t.scan_add_bag }}</button>
     <span class="hint">{{ t.scan_known_hint }}</span>
-  </form>
+  </div>
 </div>
 {% endif %}
 {% if scanned %}<p class="hint">{{ t.scan_check_hint }}</p>{% endif %}
 
-<div class="{% if card_photo.is_empty() %}{% else %}form-with-photo{% endif %}">
-  {% if !card_photo.is_empty() %}
-  <a class="card-photo" href="/photos/{{ card_photo }}" target="_blank" rel="noopener"><img src="/photos/{{ card_photo }}" alt="{{ t.card_photo }}"></a>
+<div class="{% if photos.is_empty() %}{% else %}form-with-photo{% endif %}">
+  {% if !photos.is_empty() %}
+  <fieldset class="cover-choice" form="coffee-form">
+    <legend>{{ t.cover_photo }}</legend>
+    <p class="hint m0">{{ t.cover_hint }}</p>
+    {% if let Some(k) = known %}{% if let Some(p) = k.photo %}
+    <label class="cover-option">
+      <input type="radio" name="cover" value="" form="coffee-form" {% if cover.is_empty() %}checked{% endif %}>
+      <img src="/photos/{{ p }}" alt="{{ t.cover_keep }}">
+      <span class="cover-check" aria-hidden="true">✓</span>
+      <span class="cover-caption">{{ t.cover_keep }}</span>
+    </label>
+    {% endif %}{% endif %}
+    {% for p in photos %}
+    <label class="cover-option">
+      <input type="radio" name="cover" value="{{ p }}" form="coffee-form" {% if p.as_str() == cover.as_str() %}checked{% endif %}>
+      <img src="/photos/{{ p }}" alt="{{ t.cover_photo }} {{ loop.index }}">
+      <span class="cover-check" aria-hidden="true">✓</span>
+      <a class="cover-open" href="/photos/{{ p }}" target="_blank" rel="noopener" title="{{ t.photo_open }}" aria-label="{{ t.photo_open }}">↗</a>
+    </label>
+    {% endfor %}
+  </fieldset>
   {% endif %}
-  <form method="post" action="{% if let Some(id) = id %}/coffees/{{ id }}{% else %}/coffees{% endif %}" class="card">
-    <input type="hidden" name="card_photo" value="{{ card_photo }}">
+  <form id="coffee-form" method="post" action="{% if let Some(id) = id %}/coffees/{{ id }}{% else %}/coffees{% endif %}" class="card">
+    <input type="hidden" name="photos" value="{{ photos.join(",") }}">
     <input type="hidden" name="card_text" value="{{ c.card_text }}">
     <div class="form-grid">
       <div class="span-2">

@@ -15,10 +15,10 @@ NAS (a few MB of RAM) and installs on the phone as a web app.
 ## How it works
 
 - **Coffee** – what the roaster sells: name, roaster, country, region, farm,
-  variety, process, altitude, roast level, tasting notes and the recipe from
-  the card.
-- **Bag** – one purchase of a coffee, with roast date, card photo and bean
-  photo. Buying the same coffee again adds a bag.
+  variety, process, altitude, roast level, tasting notes, the recipe from
+  the card and a cover photo.
+- **Bag** – one purchase of a coffee, with roast date and bean photo. Buying
+  the same coffee again adds a bag.
 - **Setup** – a grinder with its burrs, with the range and step of the dial.
   Grind settings are only compared within one setup.
 - **Shot** – grind, dose, yield, time, 1–5 stars and a note, for a bag on a
@@ -26,12 +26,19 @@ NAS (a few MB of RAM) and installs on the phone as a web app.
 
 ### Scan card
 
-*Scan card* takes a photo (the browser scales it down first) and sends it to
-Mistral OCR with a JSON schema of the card's fields. The result opens in the
-coffee form for review; nothing is saved before you press *Save*. If the
-coffee is already known (same roaster and name), dial-in offers to add a new
-bag to it instead. Without `DIALIN_MISTRAL_API_KEY` the photo is kept and
-you fill in the fields yourself.
+*Scan card* takes up to four photos, e.g. front and back of the card and the
+bag (the browser scales them down first). Each goes to Mistral OCR with a JSON
+schema of the card's fields; every field is taken from the first photo that
+shows it. The result opens in the coffee form for review, where you also pick
+one photo as the coffee's cover; the others are deleted when you press
+*Save*, and nothing is saved before. If the coffee is already known (same
+roaster and name), dial-in offers to add a new bag to it instead, keeping its
+cover unless you pick a new one. Without `DIALIN_MISTRAL_API_KEY` the photos
+are kept for that choice and you fill in the fields yourself.
+
+The cover can be added, replaced or removed later on the coffee's page.
+Photos that nothing refers to any more (a scan that was never saved) are
+deleted after a day.
 
 ### Grind recommendation
 

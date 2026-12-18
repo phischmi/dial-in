@@ -35,8 +35,8 @@ pub fn password_login() -> bool {
     PASSWORD_LOGIN.load(std::sync::atomic::Ordering::Relaxed)
 }
 
-/// Request body limit: a photo plus a few form fields.
-const BODY_LIMIT: usize = crate::photos::MAX_BYTES + 256 * 1024;
+/// Request body limit: the photos of one card scan plus a few form fields.
+const BODY_LIMIT: usize = crate::photos::MAX_SCAN * crate::photos::MAX_BYTES + 256 * 1024;
 
 pub fn router(state: AppState) -> Router {
     PASSWORD_LOGIN.store(

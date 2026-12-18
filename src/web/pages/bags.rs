@@ -11,7 +11,7 @@ use axum::{
 };
 use serde::Deserialize;
 
-use super::{Flash, Upload, redirect_err, redirect_ok, render, save_photo};
+use super::{Flash, ScanPhotos, Upload, redirect_err, redirect_ok, render, save_photo};
 use crate::{
     app::AppState,
     db::{
@@ -182,11 +182,16 @@ pub async fn recommend_fragment(
 pub struct NewBagForm {
     #[serde(default)]
     roast_date: String,
+    /// From a scan: its photos and the one chosen as the new cover (empty
+    /// keeps the coffee's current one).
     #[serde(default)]
-    card_photo: String,
+    photos: String,
+    #[serde(default)]
+    cover: String,
 }
 
-/// `POST /coffees/{id}/bags`: another bag of a known coffee.
+/// `POST /coffees/{id}/bags`: another bag of a known coffee, from the coffee
+/// page or from a scan of its card.
 pub async fn create(
     State(s): State<AppState>,
     lang: Lang,
@@ -196,13 +201,17 @@ pub async fn create(
     db::coffees::get(&s.db, coffee_id)
         .await?
         .ok_or(AppError::NotFound)?;
-    let card_photo = Some(f.card_photo).filter(|p| crate::photos::valid_name(p).is_some());
+    let scan = ScanPhotos::parse(&f.photos, &f.cover);
+    let mut unused = scan.discard;
+    if let Some(cover) = &scan.cover {
+        unused.extend(db::coffees::set_photo(&s.db, coffee_id, Some(cover)).await?);
+    }
+    s.photos.remove(&unused).await;
     let id = db::bags::create(
         &s.db,
         &NewBag {
             coffee_id,
             roast_date: parse_date(Some(&f.roast_date)),
-            card_photo,
             ..Default::default()
         },
     )
@@ -285,7 +294,7 @@ pub async fn upload_photo(
     db::bags::get(&s.db, id).await?.ok_or(AppError::NotFound)?;
     let back = format!("/bags/{id}");
     let up = Upload::read(multipart).await?;
-    let Some(bytes) = up.photo else {
+    let Some(bytes) = up.photo() else {
         return Ok(redirect_err(&back, lang.tr().photo_missing));
     };
     let name = match save_photo(&s, &bytes, lang).await {

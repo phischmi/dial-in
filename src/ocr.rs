@@ -141,6 +141,49 @@ fn text(v: Option<String>) -> String {
         .unwrap_or_default()
 }
 
+impl CardScan {
+    /// Combine the scans of several photos of one coffee (front and back of
+    /// the card, the bag): each field from the first photo that has it, the
+    /// texts of all photos one after another.
+    pub fn merge(scans: Vec<CardScan>) -> CardScan {
+        fn text(out: &mut String, v: String) {
+            if out.is_empty() {
+                *out = v;
+            }
+        }
+        fn opt<T>(out: &mut Option<T>, v: Option<T>) {
+            if out.is_none() {
+                *out = v;
+            }
+        }
+        let mut m = CardScan::default();
+        let mut texts = Vec::new();
+        for s in scans {
+            let (o, c) = (&mut m.coffee, s.coffee);
+            text(&mut o.roaster, c.roaster);
+            text(&mut o.name, c.name);
+            text(&mut o.country, c.country);
+            text(&mut o.region, c.region);
+            text(&mut o.producer, c.producer);
+            text(&mut o.variety, c.variety);
+            text(&mut o.process, c.process);
+            opt(&mut o.altitude_m, c.altitude_m);
+            opt(&mut o.roast_level, c.roast_level);
+            text(&mut o.tasting_notes, c.tasting_notes);
+            opt(&mut o.recipe_dose_g, c.recipe_dose_g);
+            opt(&mut o.recipe_yield_g, c.recipe_yield_g);
+            opt(&mut o.recipe_time_s, c.recipe_time_s);
+            opt(&mut o.recipe_temp_c, c.recipe_temp_c);
+            opt(&mut m.roast_date, s.roast_date);
+            if !c.card_text.is_empty() {
+                texts.push(c.card_text);
+            }
+        }
+        m.coffee.card_text = texts.join("\n\n---\n\n");
+        m
+    }
+}
+
 /// Turn the annotation and page text into form values.
 fn to_scan(a: Annotation, card_text: String) -> CardScan {
     let roast_date = a
@@ -188,7 +231,34 @@ impl Ocr {
         self.key.is_some()
     }
 
-    /// Read a card photo.
+    /// Read several photos of one coffee at once and merge what they show.
+    /// Photos that fail are skipped; an error only if none could be read.
+    pub async fn scan_all(&self, images: &[Vec<u8>]) -> Result<CardScan> {
+        let mut jobs = tokio::task::JoinSet::new();
+        for (i, img) in images.iter().enumerate() {
+            let (ocr, img) = (self.clone(), img.clone());
+            jobs.spawn(async move { (i, ocr.scan(&img).await) });
+        }
+        let mut done = Vec::with_capacity(images.len());
+        let mut first_err = None;
+        while let Some(joined) = jobs.join_next().await {
+            match joined.context("OCR task failed")? {
+                (i, Ok(scan)) => done.push((i, scan)),
+                (i, Err(e)) => {
+                    tracing::warn!(photo = i + 1, error = ?e, "card OCR failed for one photo");
+                    first_err.get_or_insert(e);
+                }
+            }
+        }
+        if done.is_empty() {
+            return Err(first_err.unwrap_or_else(|| anyhow::anyhow!("no photo to read")));
+        }
+        // Keep the order the photos were taken in.
+        done.sort_by_key(|(i, _)| *i);
+        Ok(CardScan::merge(done.into_iter().map(|(_, s)| s).collect()))
+    }
+
+    /// Read one photo.
     pub async fn scan(&self, image: &[u8]) -> Result<CardScan> {
         let Some(key) = &self.key else {
             bail!("no Mistral API key configured");
@@ -296,5 +366,35 @@ mod tests {
         assert_eq!(s.coffee.recipe_yield_g, Some(40.0));
         assert_eq!(s.coffee.card_text, "# Kiamabara");
         assert_eq!(s.roast_date.as_deref(), Some("2026-12-01"));
+    }
+
+    #[test]
+    fn merge_takes_each_field_from_the_first_photo_that_has_it() {
+        let front = CardScan {
+            coffee: CoffeeInput {
+                name: "Kiamabara AA".into(),
+                country: "Kenya".into(),
+                card_text: "# Kiamabara AA".into(),
+                ..Default::default()
+            },
+            roast_date: None,
+        };
+        let back = CardScan {
+            coffee: CoffeeInput {
+                name: "Kiamabara".into(),
+                variety: "SL28".into(),
+                recipe_dose_g: Some(18.0),
+                card_text: "Brew: 18 g".into(),
+                ..Default::default()
+            },
+            roast_date: Some("2026-12-01".into()),
+        };
+        let m = CardScan::merge(vec![front, back]);
+        assert_eq!(m.coffee.name, "Kiamabara AA");
+        assert_eq!(m.coffee.country, "Kenya");
+        assert_eq!(m.coffee.variety, "SL28");
+        assert_eq!(m.coffee.recipe_dose_g, Some(18.0));
+        assert_eq!(m.roast_date.as_deref(), Some("2026-12-01"));
+        assert_eq!(m.coffee.card_text, "# Kiamabara AA\n\n---\n\nBrew: 18 g");
     }
 }

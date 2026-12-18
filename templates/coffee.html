@@ -13,6 +13,21 @@
 
 <div class="grid wide">
   <div class="card">
+    <div class="cover">
+      {% if let Some(p) = coffee.photo %}
+      <a href="/photos/{{ p }}" target="_blank" rel="noopener"><img src="/photos/{{ p }}" alt="{{ t.cover_photo }}"></a>
+      {% endif %}
+      <div class="form-actions">
+        <form method="post" action="/coffees/{{ coffee.id }}/photo" enctype="multipart/form-data" class="upload auto-submit inline">
+          <label class="btn sm">{% if coffee.photo.is_some() %}{{ t.photo_replace }}{% else %}{{ t.photo_upload }}{% endif %}<input name="photo" type="file" accept="image/*" data-resize hidden></label>
+        </form>
+        {% if coffee.photo.is_some() %}
+        <form method="post" action="/coffees/{{ coffee.id }}/photo/delete" class="inline" data-confirm="{{ t.photo_remove_confirm }}">
+          <button class="ghost sm" type="submit">{{ t.photo_remove }}</button>
+        </form>
+        {% endif %}
+      </div>
+    </div>
     <h2>{{ t.coffee_origin }}</h2>
     {% include "_coffee_facts.html" %}
   </div>

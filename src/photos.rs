@@ -4,7 +4,7 @@
 //! `static/app.js`), so files stay small. Only JPEG, PNG and WebP are
 //! accepted, recognised by their first bytes rather than the file name.
 
-use std::path::PathBuf;
+use std::{collections::HashSet, path::PathBuf, time::Duration};
 
 use anyhow::{Context, Result, bail};
 
@@ -12,6 +12,13 @@ use crate::util::random_token;
 
 /// Upper limit for one photo.
 pub const MAX_BYTES: usize = 12 * 1024 * 1024;
+
+/// Photos read together in one card scan (e.g. front and back).
+pub const MAX_SCAN: usize = 4;
+
+/// Unreferenced photos younger than this are kept: they may belong to a
+/// scan whose form is still open.
+pub const SWEEP_GRACE: Duration = Duration::from_secs(24 * 3600);
 
 #[derive(Clone)]
 pub struct Photos {
@@ -110,6 +117,36 @@ impl Photos {
         Some((bytes, fmt))
     }
 
+    /// Delete stored photos not in `keep` and older than `grace`: scans
+    /// that were never saved, or photos replaced while a request failed.
+    /// Returns how many were deleted.
+    pub async fn sweep(&self, keep: &HashSet<String>, grace: Duration) -> Result<usize> {
+        let mut dir = match tokio::fs::read_dir(&self.dir).await {
+            Ok(d) => d,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(0),
+            Err(e) => return Err(e).context("reading photo directory"),
+        };
+        let mut gone = Vec::new();
+        while let Some(entry) = dir.next_entry().await? {
+            let name = entry.file_name().to_string_lossy().into_owned();
+            if valid_name(&name).is_none() || keep.contains(&name) {
+                continue;
+            }
+            let old = entry
+                .metadata()
+                .await
+                .and_then(|m| m.modified())
+                .ok()
+                .and_then(|t| t.elapsed().ok())
+                .is_some_and(|age| age >= grace);
+            if old {
+                gone.push(name);
+            }
+        }
+        self.remove(&gone).await;
+        Ok(gone.len())
+    }
+
     /// Remove photos that are no longer referenced. Missing files are fine.
     pub async fn remove(&self, names: &[String]) {
         for n in names {
@@ -160,5 +197,27 @@ mod tests {
         assert!(p.save(b"<svg/>").await.is_err());
         p.remove(std::slice::from_ref(&name)).await;
         assert!(p.load(&name).await.is_none());
+    }
+
+    #[tokio::test]
+    async fn sweep_keeps_referenced_and_recent() {
+        let dir = tempfile::tempdir().unwrap();
+        let p = Photos::new(dir.path().join("photos"));
+        let jpeg = [0xFF, 0xD8, 0xFF, 0xE0, 1, 2, 3];
+        let kept = p.save(&jpeg).await.unwrap();
+        let orphan = p.save(&jpeg).await.unwrap();
+        tokio::fs::write(dir.path().join("photos/README"), b"x")
+            .await
+            .unwrap();
+        let keep = HashSet::from([kept.clone()]);
+        // Too young: nothing goes.
+        assert_eq!(p.sweep(&keep, SWEEP_GRACE).await.unwrap(), 0);
+        assert_eq!(p.sweep(&keep, Duration::ZERO).await.unwrap(), 1);
+        assert!(p.load(&kept).await.is_some());
+        assert!(p.load(&orphan).await.is_none());
+        assert!(
+            dir.path().join("photos/README").exists(),
+            "foreign files stay"
+        );
     }
 }

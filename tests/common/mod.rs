@@ -67,17 +67,25 @@ pub async fn post_form(app: &axum::Router, path: &str, form: &[(&str, &str)]) ->
 
 /// A same-origin multipart post with one file field `photo`.
 pub async fn post_photo(app: &axum::Router, path: &str, bytes: &[u8]) -> Response {
+    post_photos(app, path, &[bytes]).await
+}
+
+/// A same-origin multipart post with a `photo` field per file.
+pub async fn post_photos(app: &axum::Router, path: &str, files: &[&[u8]]) -> Response {
     let boundary = "XdialinBoundaryX";
     let mut body = Vec::new();
-    body.extend_from_slice(
-        format!(
-            "--{boundary}\r\nContent-Disposition: form-data; name=\"photo\"; filename=\"card.jpg\"\r\n\
-             Content-Type: image/jpeg\r\n\r\n"
-        )
-        .as_bytes(),
-    );
-    body.extend_from_slice(bytes);
-    body.extend_from_slice(format!("\r\n--{boundary}--\r\n").as_bytes());
+    for (i, bytes) in files.iter().enumerate() {
+        body.extend_from_slice(
+            format!(
+                "--{boundary}\r\nContent-Disposition: form-data; name=\"photo\"; filename=\"card{i}.jpg\"\r\n\
+                 Content-Type: image/jpeg\r\n\r\n"
+            )
+            .as_bytes(),
+        );
+        body.extend_from_slice(bytes);
+        body.extend_from_slice(b"\r\n");
+    }
+    body.extend_from_slice(format!("--{boundary}--\r\n").as_bytes());
     app.clone()
         .oneshot(
             Request::post(path)

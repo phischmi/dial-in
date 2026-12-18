@@ -86,32 +86,49 @@
   var MAX_SIDE = 2000;
   var QUALITY = 0.85;
 
-  function resize(input) {
-    var file = input.files && input.files[0];
-    if (!file || !file.type || file.type.indexOf("image/") !== 0 || !window.createImageBitmap || !window.DataTransfer) {
-      return Promise.resolve();
+  // A smaller JPEG of an image file, or the file itself when it is small
+  // enough already or the browser can't scale it.
+  function resizeFile(file) {
+    if (!file || !file.type || file.type.indexOf("image/") !== 0 || !window.createImageBitmap) {
+      return Promise.resolve(file);
     }
     return createImageBitmap(file, { imageOrientation: "from-image" }).then(function (bmp) {
       var scale = Math.min(1, MAX_SIDE / Math.max(bmp.width, bmp.height));
-      if (scale === 1 && file.type === "image/jpeg" && file.size < 1500000) return;
+      if (scale === 1 && file.type === "image/jpeg" && file.size < 1500000) return file;
       var c = document.createElement("canvas");
       c.width = Math.round(bmp.width * scale);
       c.height = Math.round(bmp.height * scale);
       c.getContext("2d").drawImage(bmp, 0, 0, c.width, c.height);
       return new Promise(function (resolve) {
         c.toBlob(function (blob) {
-          if (blob) {
-            var dt = new DataTransfer();
-            dt.items.add(new File([blob], "photo.jpg", { type: "image/jpeg" }));
-            input.files = dt.files;
-          }
-          resolve();
+          resolve(blob ? new File([blob], "photo.jpg", { type: "image/jpeg" }) : file);
         }, "image/jpeg", QUALITY);
       });
-    }).catch(function () { /* keep the original file */ });
+    }).catch(function () { return file; });
+  }
+
+  function setFiles(input, files) {
+    if (!window.DataTransfer) return;
+    var dt = new DataTransfer();
+    files.forEach(function (f) { dt.items.add(f); });
+    input.files = dt.files;
+  }
+
+  // Scale the chosen photos down. An input with `multiple` collects photos
+  // over several picks (take one, then the next) up to data-max.
+  function resize(input) {
+    var picked = Array.prototype.slice.call(input.files || []);
+    var kept = input.multiple ? (input._photos || []) : [];
+    return Promise.all(picked.map(resizeFile)).then(function (files) {
+      var max = parseInt(input.getAttribute("data-max"), 10) || 1;
+      var all = kept.concat(files).slice(0, input.multiple ? max : 1);
+      input._photos = all;
+      setFiles(input, all);
+    });
   }
 
   function preview(input) {
+    if (input.multiple) return thumbs(input);
     var zone = input.closest(".dropzone");
     var img = zone && zone.querySelector("img.preview");
     if (!img || !input.files || !input.files[0]) return;
@@ -119,6 +136,47 @@
     img.hidden = false;
     var text = zone.querySelector(".dropzone-text");
     if (text) text.hidden = true;
+  }
+
+  // Thumbnails of the collected photos, each with a button to drop it.
+  function thumbs(input) {
+    var box = document.querySelector('[data-thumbs-for="' + input.id + '"]');
+    if (!box) return;
+    var photos = input._photos || [];
+    var max = parseInt(input.getAttribute("data-max"), 10) || 1;
+    box.innerHTML = "";
+    photos.forEach(function (f, i) {
+      var item = document.createElement("div");
+      item.className = "thumb";
+      var img = document.createElement("img");
+      img.src = URL.createObjectURL(f);
+      img.alt = "";
+      var del = document.createElement("button");
+      del.type = "button";
+      del.className = "thumb-remove";
+      del.textContent = "✕";
+      del.setAttribute("aria-label", box.getAttribute("data-remove-label") || "✕");
+      del.addEventListener("click", function () {
+        photos.splice(i, 1);
+        input._photos = photos;
+        setFiles(input, photos);
+        thumbs(input);
+      });
+      item.appendChild(img);
+      item.appendChild(del);
+      box.appendChild(item);
+    });
+    box.hidden = photos.length === 0;
+    var zone = input.closest(".dropzone");
+    if (zone) {
+      zone.hidden = photos.length >= max;
+      zone.classList.toggle("compact", photos.length > 0);
+      var text = zone.querySelector(".dropzone-text");
+      if (text) {
+        if (!text.dataset.first) text.dataset.first = text.textContent;
+        text.textContent = photos.length ? text.dataset.more + " (" + photos.length + "/" + max + ")" : text.dataset.first;
+      }
+    }
   }
 
   // Grind stepper: step size and range come from the selected setup.

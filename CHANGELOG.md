@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.0
+
+- *Scan card* takes up to four photos (e.g. front and back of the card, the bag). Each is read by Mistral OCR and the fields are merged: each field comes from the first photo that shows it.
+- When checking the scan you pick one photo as the coffee's cover; the others are deleted on *Save*. Adding a new bag to a known coffee keeps its cover unless you pick a new one.
+- Coffees have a cover photo, shown on the coffee page, in the coffee list and on the bag cards of *Today*. It can be added, replaced or removed later on the coffee page.
+- Existing card photos become the cover of their coffee (the newest bag's).
+- Photos of scans that were never saved are cleaned up after a day.
+
 ## 0.1.4
 
 - Login page: the app name sits next to the logo, in the font of the top bar name, as in easy-rustic.
