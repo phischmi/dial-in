@@ -42,9 +42,13 @@ On the settings page you can switch to *Model only*: step 1 is skipped and
 the model reads the photos itself. That is cheaper, but small print may be
 misread and no card text is kept.
 
+**Card reading currently works only with Mistral.** It uses Mistral's own
+endpoints (`/v1/ocr` and `/v1/chat/completions` in Mistral's format); other
+providers are not supported yet.
+
 The models are set in `.env`. `DIALIN_MISTRAL_OCR_MODEL` must be a Mistral
-OCR model; `DIALIN_MISTRAL_MODEL` must be a chat model that takes images and
-supports structured output (JSON schema). The defaults fit. With a wrong
+OCR model; `DIALIN_MISTRAL_MODEL` must be a Mistral chat model that takes
+images and supports structured output (JSON schema). The defaults fit. With a wrong
 model a scan fails and you fill in the fields yourself; the log says why.
 
 The result opens in the coffee form for review, where you also pick
