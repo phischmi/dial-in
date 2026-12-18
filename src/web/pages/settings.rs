@@ -31,7 +31,7 @@ struct SettingsPage {
     min_len: usize,
     ocr: bool,
     ocr_model: String,
-    model: String,
+    llm_model: String,
     scan_mode: &'static str,
 }
 
@@ -51,8 +51,8 @@ pub async fn page(
         sessions: db::ui_sessions::count(&s.db).await?,
         min_len: crate::auth::MIN_LEN,
         ocr: s.ocr.configured(),
-        ocr_model: s.cfg.mistral_ocr_model.clone(),
-        model: s.cfg.mistral_model.clone(),
+        ocr_model: s.cfg.ocr_model.clone(),
+        llm_model: s.cfg.llm_model.clone(),
         scan_mode: ScanMode::load(&s.db).await?.as_str(),
     })
 }

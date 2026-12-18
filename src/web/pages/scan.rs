@@ -1,4 +1,4 @@
-//! Card scan: up to five photos → Mistral OCR → prefilled coffee form for
+//! Card scan: up to five photos → OCR model and LLM → prefilled coffee form for
 //! review, where one photo is chosen as the coffee's cover. Without an API
 //! key the photos are kept for that choice and the form starts empty.
 

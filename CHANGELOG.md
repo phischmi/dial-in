@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.2
+
+- Provider-neutral names: the settings speak of the OCR model and the LLM, not of Mistral, which stays the default.
+- The environment variables are renamed: `DIALIN_LLM_API_KEY`, `DIALIN_LLM_BASE_URL`, `DIALIN_OCR_MODEL` and `DIALIN_LLM_MODEL`. The old `DIALIN_MISTRAL_*` names keep working for now; the log asks you to rename them.
+
 ## 0.2.1
 
 - Settings: choose how scan photos are read – *OCR + model* (Mistral OCR reads the text of each photo first; more exact) or *Model only* (the model reads the photos itself; no card text kept). The models are still set in `.env`.

@@ -17,15 +17,19 @@ pub struct Config {
     pub timezone: chrono_tz::Tz,
     /// Who protects the web UI.
     pub ui_auth: UiAuth,
-    /// Key for the Mistral API. Without it, cards are entered by hand.
-    pub mistral_api_key: Option<Secret>,
-    /// Base URL of the Mistral API, without trailing slash. Only changed for
-    /// tests or a gateway.
-    pub mistral_base_url: String,
-    pub mistral_ocr_model: String,
-    /// Chat model that reads all photos of a scan together and assigns the
-    /// fields (needs vision and structured output).
-    pub mistral_model: String,
+    /// Key for the AI API that serves the OCR and the LLM model. Without it,
+    /// cards are entered by hand.
+    pub llm_api_key: Option<Secret>,
+    /// Base URL of that API, without trailing slash (default: Mistral).
+    pub llm_base_url: String,
+    /// OCR model that reads the text of each photo.
+    pub ocr_model: String,
+    /// LLM that reads all photos of a scan together and assigns the fields
+    /// (needs image input and structured output).
+    pub llm_model: String,
+    /// Old variable names still in use, `(old, new)`, to warn about once
+    /// logging runs.
+    pub legacy_env: Vec<(&'static str, &'static str)>,
 }
 
 /// A credential that never shows up in `Debug` output or logs.
@@ -88,6 +92,26 @@ impl Config {
             Some("proxy") => UiAuth::Proxy,
             Some(other) => bail!("invalid DIALIN_UI_AUTH {other:?} (password or proxy)"),
         };
+        // Renamed in 0.2.2; the old names still work.
+        let mut legacy_env = Vec::new();
+        let mut renamed = |new: &'static str, old: &'static str| {
+            var(new).or_else(|| {
+                let v = var(old);
+                if v.is_some() {
+                    legacy_env.push((old, new));
+                }
+                v
+            })
+        };
+        let llm_api_key = renamed("DIALIN_LLM_API_KEY", "DIALIN_MISTRAL_API_KEY").map(Secret);
+        let llm_base_url = renamed("DIALIN_LLM_BASE_URL", "DIALIN_MISTRAL_BASE_URL")
+            .unwrap_or_else(|| "https://api.mistral.ai".into())
+            .trim_end_matches('/')
+            .to_string();
+        let ocr_model = renamed("DIALIN_OCR_MODEL", "DIALIN_MISTRAL_OCR_MODEL")
+            .unwrap_or_else(|| "mistral-ocr-latest".into());
+        let llm_model = renamed("DIALIN_LLM_MODEL", "DIALIN_MISTRAL_MODEL")
+            .unwrap_or_else(|| "mistral-small-latest".into());
         Ok(Self {
             bind,
             data_dir,
@@ -96,15 +120,11 @@ impl Config {
             log_json,
             timezone,
             ui_auth,
-            mistral_api_key: var("DIALIN_MISTRAL_API_KEY").map(Secret),
-            mistral_base_url: var("DIALIN_MISTRAL_BASE_URL")
-                .unwrap_or_else(|| "https://api.mistral.ai".into())
-                .trim_end_matches('/')
-                .to_string(),
-            mistral_ocr_model: var("DIALIN_MISTRAL_OCR_MODEL")
-                .unwrap_or_else(|| "mistral-ocr-latest".into()),
-            mistral_model: var("DIALIN_MISTRAL_MODEL")
-                .unwrap_or_else(|| "mistral-small-latest".into()),
+            llm_api_key,
+            llm_base_url,
+            ocr_model,
+            llm_model,
+            legacy_env,
         })
     }
 
@@ -119,10 +139,11 @@ impl Config {
             log_json: false,
             timezone: chrono_tz::Europe::Berlin,
             ui_auth: UiAuth::Proxy,
-            mistral_api_key: None,
-            mistral_base_url: "http://127.0.0.1:9".into(),
-            mistral_ocr_model: "mistral-ocr-latest".into(),
-            mistral_model: "mistral-small-latest".into(),
+            llm_api_key: None,
+            llm_base_url: "http://127.0.0.1:9".into(),
+            ocr_model: "mistral-ocr-latest".into(),
+            llm_model: "mistral-small-latest".into(),
+            legacy_env: Vec::new(),
         }
     }
 

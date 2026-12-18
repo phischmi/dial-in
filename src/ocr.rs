@@ -1,13 +1,14 @@
-//! Reading a coffee's card through Mistral, in two steps:
+//! Reading a coffee's card with an OCR model and an LLM, in two steps:
 //!
 //! 1. `POST /v1/ocr` per photo (in parallel): the printed text as markdown.
 //!    Skipped in [`ScanMode::ModelOnly`], which is cheaper.
-//! 2. One `POST /v1/chat/completions` with all photos and their texts, so a
-//!    vision model looks at everything together before it assigns the fields
+//! 2. One `POST /v1/chat/completions` with all photos and their texts, so an
+//!    LLM with image input looks at everything together before it assigns the fields
 //!    (which name is the roaster, which the coffee, which date the roast
 //!    date). The answer is forced into a JSON schema.
 //!
-//! The user always reviews the fields in the coffee form before anything is
+//! The requests follow the Mistral API (the default); another provider needs
+//! the same endpoints. The user always reviews the fields in the coffee form before anything is
 //! saved.
 
 use std::time::Duration;
@@ -29,7 +30,7 @@ pub struct Ocr {
     key: Option<Secret>,
     base_url: String,
     ocr_model: String,
-    model: String,
+    llm_model: String,
 }
 
 /// How photos are read, chosen on the settings page.
@@ -97,7 +98,7 @@ roasted beans, judge it from their colour.
 - Copy names (coffee, roaster, farm, region, variety) exactly as printed.
 - Use null for anything the photos do not state. Do not guess.";
 
-/// Most photos one chat request takes (Mistral allows 8).
+/// Most photos one LLM request takes (Mistral allows 8).
 const MAX_IMAGES: usize = 8;
 
 /// The JSON schema of the annotation. Strict mode wants every property
@@ -169,7 +170,7 @@ struct OcrPage {
     markdown: String,
 }
 
-/// The annotation as Mistral returns it. Lenient: numbers may arrive as
+/// The annotation as the LLM returns it. Lenient: numbers may arrive as
 /// strings, unknown fields are ignored.
 #[derive(Debug, Default, Deserialize)]
 #[serde(default)]
@@ -259,10 +260,10 @@ impl Ocr {
                 .timeout(Duration::from_secs(120))
                 .user_agent(concat!("dial-in/", env!("CARGO_PKG_VERSION")))
                 .build()?,
-            key: cfg.mistral_api_key.clone(),
-            base_url: cfg.mistral_base_url.clone(),
-            ocr_model: cfg.mistral_ocr_model.clone(),
-            model: cfg.mistral_model.clone(),
+            key: cfg.llm_api_key.clone(),
+            base_url: cfg.llm_base_url.clone(),
+            ocr_model: cfg.ocr_model.clone(),
+            llm_model: cfg.llm_model.clone(),
         })
     }
 
@@ -331,7 +332,7 @@ impl Ocr {
             content.push(json!({ "type": "image_url", "image_url": data_url(img)? }));
         }
         let body = json!({
-            "model": self.model,
+            "model": self.llm_model,
             "temperature": 0,
             "messages": [
                 { "role": "system", "content": PROMPT },
@@ -359,7 +360,7 @@ impl Ocr {
 
     async fn post<T: serde::de::DeserializeOwned>(&self, path: &str, body: &Value) -> Result<T> {
         let Some(key) = &self.key else {
-            bail!("no Mistral API key configured");
+            bail!("no API key configured (DIALIN_LLM_API_KEY)");
         };
         let resp = self
             .http
@@ -368,7 +369,7 @@ impl Ocr {
             .json(body)
             .send()
             .await
-            .context("Mistral API not reachable")?;
+            .context("AI API not reachable")?;
         let status = resp.status();
         if !status.is_success() {
             let detail: String = resp
@@ -378,11 +379,11 @@ impl Ocr {
                 .chars()
                 .take(300)
                 .collect();
-            bail!("Mistral {path} answered HTTP {status}: {detail}");
+            bail!("{path} answered HTTP {status}: {detail}");
         }
         resp.json()
             .await
-            .with_context(|| format!("unexpected answer from Mistral {path}"))
+            .with_context(|| format!("unexpected answer from {path}"))
     }
 }
 

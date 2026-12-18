@@ -348,12 +348,12 @@ async fn cover_photo_on_the_coffee_page() {
     assert!(!photo_exists(&t, &second));
 }
 
-/// Requests the Mistral stand-in received: (path, JSON body).
+/// Requests the AI API stand-in received: (path, JSON body).
 type Seen = std::sync::Arc<std::sync::Mutex<Vec<(String, serde_json::Value)>>>;
 
-/// Mistral stand-in: `/v1/ocr` answers with a different text per photo,
+/// AI API stand-in (Mistral-style): `/v1/ocr` answers with a different text per photo,
 /// `/v1/chat/completions` with a fixed annotation; both record the request.
-async fn fake_mistral() -> (String, Seen) {
+async fn fake_ai_api() -> (String, Seen) {
     use axum::{Json, Router, routing::post};
     let seen: Seen = Default::default();
     let (s1, s2) = (seen.clone(), seen.clone());
@@ -412,11 +412,11 @@ async fn fake_mistral() -> (String, Seen) {
 }
 
 #[tokio::test]
-async fn scan_with_mistral_prefills_the_form() {
+async fn scan_with_ocr_and_llm_prefills_the_form() {
     let mut t = common::setup().await;
-    let (url, seen) = fake_mistral().await;
-    t.cfg.mistral_api_key = Some(Secret("test-key".into()));
-    t.cfg.mistral_base_url = url;
+    let (url, seen) = fake_ai_api().await;
+    t.cfg.llm_api_key = Some(Secret("test-key".into()));
+    t.cfg.llm_base_url = url;
     let app = t.app();
 
     let html = body(post_photos(&app, "/scan", &[JPEG, JPEG]).await).await;
@@ -459,9 +459,9 @@ async fn scan_with_mistral_prefills_the_form() {
 #[tokio::test]
 async fn scan_with_the_model_only() {
     let mut t = common::setup().await;
-    let (url, seen) = fake_mistral().await;
-    t.cfg.mistral_api_key = Some(Secret("test-key".into()));
-    t.cfg.mistral_base_url = url;
+    let (url, seen) = fake_ai_api().await;
+    t.cfg.llm_api_key = Some(Secret("test-key".into()));
+    t.cfg.llm_base_url = url;
     let app = t.app();
 
     let resp = post_form(&app, "/settings/scan-mode", &[("scan_mode", "nonsense")]).await;

@@ -85,6 +85,9 @@ async fn serve() -> Result<()> {
     if !cfg.database_url.contains(":memory:") {
         std::fs::create_dir_all(&cfg.data_dir).ok();
     }
+    for (old, new) in &cfg.legacy_env {
+        tracing::warn!("{old} is deprecated, please rename it to {new}");
+    }
     web::views::set_timezone(cfg.timezone);
     let db = db::connect(&cfg.database_url).await?;
     let state = AppState::new(db, cfg.clone())?;
@@ -95,9 +98,9 @@ async fn serve() -> Result<()> {
         state.login.setup_code(&cfg.base());
     }
     if state.ocr.configured() {
-        info!("Mistral API key found – card OCR available");
+        info!(ocr_model = %cfg.ocr_model, llm_model = %cfg.llm_model, "API key found – card reading available");
     } else {
-        info!("no DIALIN_MISTRAL_API_KEY – cards are entered by hand");
+        info!("no DIALIN_LLM_API_KEY – cards are entered by hand");
     }
 
     tokio::spawn(sweep_photos(state.clone()));

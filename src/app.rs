@@ -9,7 +9,7 @@ pub struct AppState {
     pub db: Db,
     pub cfg: Arc<Config>,
     pub login: Arc<LoginGuard>,
-    /// Card OCR through Mistral (inactive without a key).
+    /// Card reading with OCR model and LLM (inactive without a key).
     pub ocr: Ocr,
     pub photos: Photos,
 }
