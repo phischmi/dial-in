@@ -48,6 +48,7 @@ pub fn routes() -> Router<AppState> {
         .route("/setups/{id}/archive", post(setups::archive))
         .route("/setups/{id}/delete", post(setups::delete))
         .route("/settings", get(settings::page))
+        .route("/settings/scan-mode", post(settings::set_scan_mode))
         .route("/photos/{name}", get(photo))
 }
 

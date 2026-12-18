@@ -38,6 +38,10 @@ and the beans (the browser scales them down first), and reads them in two steps:
    the roast date; if a photo shows the beans, it judges the roast level from
    their colour.
 
+On the settings page you can switch to *Model only*: step 1 is skipped and
+the model reads the photos itself. That is cheaper, but small print may be
+misread and no card text is kept. The models themselves are set in `.env`.
+
 The result opens in the coffee form for review, where you also pick
 one photo as the coffee's cover; the others are deleted when you press
 *Save*, and nothing is saved before. If the coffee is already known (same

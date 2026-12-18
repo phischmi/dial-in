@@ -456,6 +456,33 @@ async fn scan_with_mistral_prefills_the_form() {
     assert!(html.contains(r#"formaction="/coffees/1/bags""#), "{html}");
 }
 
+#[tokio::test]
+async fn scan_with_the_model_only() {
+    let mut t = common::setup().await;
+    let (url, seen) = fake_mistral().await;
+    t.cfg.mistral_api_key = Some(Secret("test-key".into()));
+    t.cfg.mistral_base_url = url;
+    let app = t.app();
+
+    let resp = post_form(&app, "/settings/scan-mode", &[("scan_mode", "nonsense")]).await;
+    assert!(location(&resp).contains("err="));
+    let resp = post_form(&app, "/settings/scan-mode", &[("scan_mode", "model")]).await;
+    assert!(location(&resp).contains("ok="));
+    let html = body(get(&app, "/settings").await).await;
+    assert!(html.contains(r#"value="model" checked"#), "{html}");
+
+    let html = body(post_photos(&app, "/scan", &[JPEG, JPEG]).await).await;
+    assert!(html.contains(r#"value="Kiamabara AA""#), "{html}");
+    let seen = std::mem::take(&mut *seen.lock().unwrap());
+    assert_eq!(seen.len(), 1, "no OCR, one model request");
+    let req = &seen[0].1;
+    assert_eq!(seen[0].0, "chat");
+    let parts = req["messages"][1]["content"].as_array().unwrap();
+    assert_eq!(parts.iter().filter(|p| p["type"] == "image_url").count(), 2);
+    let text: String = parts.iter().filter_map(|p| p["text"].as_str()).collect();
+    assert!(!text.contains("OCR text"), "{text}");
+}
+
 async fn add_coffee_from_scan(app: &axum::Router) {
     let resp = post_form(
         app,

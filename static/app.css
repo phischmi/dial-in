@@ -577,6 +577,16 @@ table.shots td { vertical-align: middle; }
 .coffee-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .coffee-thumb.placeholder img { width: 55%; height: 55%; object-fit: contain; opacity: .6; }
 .center { text-align: center; }
+.choice-list { border: 0; margin: 0 0 .8rem; padding: 0; display: grid; gap: .5rem; }
+.choice-list legend { font-weight: 600; font-size: .88rem; margin-bottom: .3rem; padding: 0; }
+.choice {
+  display: flex; gap: .7rem; align-items: flex-start; margin: 0; padding: .7rem .8rem; cursor: pointer;
+  border: 1px solid var(--border); border-radius: 10px; font-weight: 400;
+}
+.choice:has(input:checked) { border-color: var(--accent); background: var(--accent-soft); }
+.choice input { margin-top: .25rem; flex: none; accent-color: var(--accent); }
+.choice .mono { display: block; color: var(--muted); margin-top: .1rem; word-break: break-all; }
+.choice .hint { display: block; margin-top: .2rem; }
 form.busy button { opacity: .6; pointer-events: none; }
 form.busy::after { content: attr(data-busy); display: block; margin-top: .6rem; color: var(--muted); }
 

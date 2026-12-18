@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.0
+
+- Settings: choose how scan photos are read – *OCR + model* (Mistral OCR reads the text of each photo first, most exact) or *Model only* (the model reads the photos itself; cheaper, no card text kept). The models are still set in `.env`.
+
 ## 0.2.0
 
 - *Scan card* takes up to five photos (e.g. front and back of the card, the bag, the beans). Mistral OCR reads the text of each; then one request to a Mistral chat model with vision (`DIALIN_MISTRAL_MODEL`, default `mistral-small-latest`) gets all photos with their texts and assigns the fields looking at everything together, e.g. the roaster rather than the farm, the roast date rather than best-before. With a photo of the beans it also judges the roast level.
