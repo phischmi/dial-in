@@ -38,6 +38,15 @@ and the beans (the browser scales them down first), and reads them in two steps:
    the roast date; if a photo shows the beans, it judges the roast level from
    their colour.
 
+On the settings page you can switch to *Model only*: step 1 is skipped and
+the model reads the photos itself. That is cheaper, but small print may be
+misread and no card text is kept.
+
+The models are set in `.env`. `DIALIN_MISTRAL_OCR_MODEL` must be a Mistral
+OCR model; `DIALIN_MISTRAL_MODEL` must be a chat model that takes images and
+supports structured output (JSON schema). The defaults fit. With a wrong
+model a scan fails and you fill in the fields yourself; the log says why.
+
 The result opens in the coffee form for review, where you also pick
 one photo as the coffee's cover; the others are deleted when you press
 *Save*, and nothing is saved before. If the coffee is already known (same

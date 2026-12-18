@@ -13,10 +13,25 @@
   </div>
 </div>
 
-<div class="card">
+<div class="card" id="ocr">
   <h2>{{ t.ocr_section }}</h2>
   {% if ocr %}
-  <p><span class="badge ok">{{ t.ocr_active }}</span> <span class="mono">{{ ocr_model }}</span></p>
+  <p><span class="badge ok">{{ t.ocr_active }}</span></p>
+  <form method="post" action="/settings/scan-mode">
+    <fieldset class="choice-list">
+      <legend>{{ t.scan_mode_label }}</legend>
+      <label class="choice">
+        <input type="radio" name="scan_mode" value="ocr" {% if scan_mode == "ocr" %}checked{% endif %}>
+        <span><strong>{{ t.scan_mode_ocr }}</strong> <span class="badge ok">{{ t.more_exact }}</span><span class="mono small">{{ ocr_model }} + {{ model }}</span><span class="hint m0">{{ t.scan_mode_ocr_hint }}</span></span>
+      </label>
+      <label class="choice">
+        <input type="radio" name="scan_mode" value="model" {% if scan_mode == "model" %}checked{% endif %}>
+        <span><strong>{{ t.scan_mode_model }}</strong><span class="mono small">{{ model }}</span><span class="hint m0">{{ t.scan_mode_model_hint }}</span></span>
+      </label>
+    </fieldset>
+    <div class="form-actions"><button type="submit">{{ t.save }}</button></div>
+  </form>
+  <p class="hint">{{ t.models_from_env }}</p>
   {% else %}
   <p><span class="badge warn">{{ t.ocr_inactive }}</span></p>
   <p class="hint">{{ t.ocr_off_hint }}</p>

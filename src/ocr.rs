@@ -1,6 +1,7 @@
 //! Reading a coffee's card through Mistral, in two steps:
 //!
 //! 1. `POST /v1/ocr` per photo (in parallel): the printed text as markdown.
+//!    Skipped in [`ScanMode::ModelOnly`], which is cheaper.
 //! 2. One `POST /v1/chat/completions` with all photos and their texts, so a
 //!    vision model looks at everything together before it assigns the fields
 //!    (which name is the roaster, which the coffee, which date the roast
@@ -31,6 +32,44 @@ pub struct Ocr {
     model: String,
 }
 
+/// How photos are read, chosen on the settings page.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum ScanMode {
+    /// OCR per photo, then the model with photos and texts. More exact with
+    /// small print.
+    #[default]
+    OcrAndModel,
+    /// Only the model, reading the photos itself. Cheaper, no card text.
+    ModelOnly,
+}
+
+impl ScanMode {
+    /// Key in the settings table.
+    pub const SETTING: &str = "scan_mode";
+
+    pub fn as_str(self) -> &'static str {
+        match self {
+            ScanMode::OcrAndModel => "ocr",
+            ScanMode::ModelOnly => "model",
+        }
+    }
+
+    pub fn parse(s: &str) -> Option<Self> {
+        match s {
+            "ocr" => Some(ScanMode::OcrAndModel),
+            "model" => Some(ScanMode::ModelOnly),
+            _ => None,
+        }
+    }
+
+    pub async fn load(db: &crate::db::Db) -> Result<Self> {
+        Ok(crate::db::settings::get(db, Self::SETTING)
+            .await?
+            .and_then(|v| Self::parse(&v))
+            .unwrap_or_default())
+    }
+}
+
 /// What the card yields: the coffee's fields and its roast date.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct CardScan {
@@ -41,7 +80,7 @@ pub struct CardScan {
 
 const PROMPT: &str = "You get photos that a user took of one coffee they bought from a \
 roaster: usually the card shipped with it (front and back), the bag, sometimes the roasted \
-beans. Each photo comes with the text an OCR read from it, which is more exact than your own \
+beans. A photo may come with the text an OCR read from it, which is more exact than your own \
 reading for small print. Fill in the fields of the schema for this one coffee.
 
 Look at all photos together first and work out what each piece of text is, then decide:
@@ -231,10 +270,14 @@ impl Ocr {
         self.key.is_some()
     }
 
-    /// Read the photos of one coffee: the text of each, then all of them
-    /// together into the form's fields.
-    pub async fn scan(&self, images: &[Vec<u8>]) -> Result<CardScan> {
+    /// Read the photos of one coffee: the text of each (unless `mode` says
+    /// model only), then all of them together into the form's fields.
+    pub async fn scan(&self, images: &[Vec<u8>], mode: ScanMode) -> Result<CardScan> {
         let images = &images[..images.len().min(MAX_IMAGES)];
+        if mode == ScanMode::ModelOnly {
+            let annotation = self.assign(images, None).await?;
+            return Ok(to_scan(annotation, String::new()));
+        }
         let mut jobs = tokio::task::JoinSet::new();
         for (i, img) in images.iter().enumerate() {
             let (ocr, img) = (self.clone(), img.clone());
@@ -250,7 +293,7 @@ impl Ocr {
                 }
             }
         }
-        let annotation = self.assign(images, &texts).await?;
+        let annotation = self.assign(images, Some(&texts)).await?;
         Ok(to_scan(annotation, card_text(&texts)))
     }
 
@@ -271,21 +314,20 @@ impl Ocr {
 
     /// Step 2: all photos and their texts in one request; the model assigns
     /// the fields looking at everything at once.
-    async fn assign(&self, images: &[Vec<u8>], texts: &[String]) -> Result<Annotation> {
+    /// Without `texts` (model only) the model reads the photos itself.
+    async fn assign(&self, images: &[Vec<u8>], texts: Option<&[String]>) -> Result<Annotation> {
         let mut content = vec![json!({
             "type": "text",
             "text": format!("{} photo(s) of the same coffee follow.", images.len()),
         })];
-        for (i, (img, text)) in images.iter().zip(texts).enumerate() {
-            let text = if text.is_empty() {
-                "(no text recognised)"
-            } else {
-                text.as_str()
+        for (i, img) in images.iter().enumerate() {
+            let n = i + 1;
+            let label = match texts.map(|t| t[i].as_str()) {
+                None => format!("Photo {n}."),
+                Some("") => format!("Photo {n}. OCR text: (no text recognised)"),
+                Some(text) => format!("Photo {n}. OCR text:\n{text}"),
             };
-            content.push(json!({
-                "type": "text",
-                "text": format!("Photo {n}. OCR text:\n{text}", n = i + 1),
-            }));
+            content.push(json!({ "type": "text", "text": label }));
             content.push(json!({ "type": "image_url", "image_url": data_url(img)? }));
         }
         let body = json!({
