@@ -15,6 +15,8 @@
   --ok-soft: #e6f2e2;
   --warn: #a8620a;
   --warn-soft: #fbf0dc;
+  --info: #2f6690;
+  --info-soft: #e1ecf5;
   --danger: #b3261e;
   --danger-soft: #fbe6e4;
   --star: #c8860d;
@@ -39,6 +41,8 @@
     --ok-soft: #1f2e1d;
     --warn: #e9ad55;
     --warn-soft: #362a17;
+    --info: #7fb3dc;
+    --info-soft: #1b2733;
     --danger: #f08a80;
     --danger-soft: #3c2220;
     --star: #e9b44c;
@@ -61,6 +65,8 @@
   --ok-soft: #1f2e1d;
   --warn: #e9ad55;
   --warn-soft: #362a17;
+  --info: #7fb3dc;
+  --info-soft: #1b2733;
   --danger: #f08a80;
   --danger-soft: #3c2220;
   --star: #e9b44c;
@@ -306,6 +312,7 @@ td.actions { text-align: right; white-space: nowrap; }
 .badge.warn { background: var(--warn-soft); color: var(--warn); }
 .badge.danger { background: var(--danger-soft); color: var(--danger); }
 .badge.accent { background: var(--accent-soft); color: var(--accent); }
+.badge.info { background: var(--info-soft); color: var(--info); }
 
 /* ---------- Forms ---------- */
 

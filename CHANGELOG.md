@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.2
+
+- Settings: *Model only* is marked as cheaper (blue), next to *OCR + model* marked as more exact (green).
+
 ## 0.2.1
 
 - Settings: choose how scan photos are read – *OCR + model* (Mistral OCR reads the text of each photo first; more exact) or *Model only* (the model reads the photos itself; no card text kept). The models are still set in `.env`.
