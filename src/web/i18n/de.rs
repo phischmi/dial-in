@@ -140,6 +140,8 @@ pub static TR: Tr = Tr {
     scan_intro: "Fotografiere die Karte, die dem Kaffee beilag. dial-in liest Herkunft, Varietät, Aufbereitung und Rezept; du prüfst die Felder vor dem Speichern und wählst das Titelbild.",
     scan_intro_manual: "Fotografiere die Karte, die dem Kaffee beilag. Die Kartenerkennung ist aus, du füllst die Felder selbst aus; das Foto deiner Wahl wird das Titelbild der Bohne.",
     take_photo: "Fotos aufnehmen oder auswählen",
+    photo_camera: "Foto aufnehmen",
+    photo_gallery: "Aus Galerie wählen",
     scan_button: "Karte lesen",
     scan_busy: "Karte wird gelesen …",
     scan_review: "Karte prüfen",

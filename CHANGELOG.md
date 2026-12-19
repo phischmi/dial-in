@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.3
+
+- *Scan card* has two buttons, *Take photo* and *Choose from gallery*. On Android the single picker that allowed several photos opened the gallery only, without the camera. Both buttons add to the same photos.
+- The bean photo on the bag page offers camera and gallery too, not just the camera.
+
 ## 0.2.2
 
 - Settings: *Model only* is marked as cheaper (blue), next to *OCR + model* marked as more exact (green).

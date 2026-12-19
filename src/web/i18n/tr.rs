@@ -144,6 +144,8 @@ pub struct Tr {
     pub scan_intro: &'static str,
     pub scan_intro_manual: &'static str,
     pub take_photo: &'static str,
+    pub photo_camera: &'static str,
+    pub photo_gallery: &'static str,
     pub scan_button: &'static str,
     pub scan_busy: &'static str,
     pub scan_review: &'static str,

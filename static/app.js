@@ -115,15 +115,21 @@
   }
 
   // Scale the chosen photos down. An input with `multiple` collects photos
-  // over several picks (take one, then the next) up to data-max.
-  function resize(input) {
-    var picked = Array.prototype.slice.call(input.files || []);
+  // over several picks (take one, then the next) up to data-max. A helper
+  // input with data-target (the camera button: Android offers no camera for
+  // a `multiple` input) adds its photo to that input instead.
+  // Resolves to the input that now holds the photos.
+  function resize(picker) {
+    var input = document.getElementById(picker.getAttribute("data-target")) || picker;
+    var picked = Array.prototype.slice.call(picker.files || []);
     var kept = input.multiple ? (input._photos || []) : [];
     return Promise.all(picked.map(resizeFile)).then(function (files) {
       var max = parseInt(input.getAttribute("data-max"), 10) || 1;
       var all = kept.concat(files).slice(0, input.multiple ? max : 1);
       input._photos = all;
       setFiles(input, all);
+      if (picker !== input) picker.value = "";
+      return input;
     });
   }
 
@@ -207,8 +213,8 @@
     var input = e.target;
     if (input.matches && input.matches("input[type=file][data-resize]")) {
       var form = input.form;
-      resize(input).then(function () {
-        preview(input);
+      resize(input).then(function (target) {
+        preview(target);
         if (form && form.classList.contains("auto-submit")) form.submit();
       });
     }
