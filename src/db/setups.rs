@@ -142,10 +142,10 @@ pub async fn set_archived(db: &Db, id: i64, archived: bool) -> Result<()> {
     Ok(())
 }
 
-/// Delete a setup without shots. Returns false if shots still use it
+/// Delete a setup without grind settings. Returns false if some still use it
 /// (archive it instead).
 pub async fn delete(db: &Db, id: i64) -> Result<bool> {
-    let used: i64 = sqlx::query_scalar("SELECT count(*) FROM shots WHERE setup_id = ?")
+    let used: i64 = sqlx::query_scalar("SELECT count(*) FROM grinds WHERE setup_id = ?")
         .bind(id)
         .fetch_one(db)
         .await?;

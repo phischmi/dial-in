@@ -131,13 +131,12 @@ const COLS: &str = "id, roaster, name, country, region, producer, variety, proce
                     roast_level, tasting_notes, recipe_dose_g, recipe_yield_g, recipe_time_s, \
                     recipe_temp_c, card_text, notes, photo, created_at, updated_at";
 
-/// A coffee in the list, with its bag count and last activity.
+/// A coffee in the list, with its roast count and mean rating.
 #[derive(Debug, Clone, sqlx::FromRow)]
 pub struct CoffeeRow {
     #[sqlx(flatten)]
     pub coffee: Coffee,
     pub bags: i64,
-    pub shots: i64,
     pub avg_rating: Option<f64>,
 }
 
@@ -146,8 +145,7 @@ pub async fn list(db: &Db, q: &str) -> Result<Vec<CoffeeRow>> {
     Ok(sqlx::query_as(sql!(
         "SELECT {cols}, \
            (SELECT count(*) FROM bags b WHERE b.coffee_id = c.id) AS bags, \
-           (SELECT count(*) FROM shots s JOIN bags b ON b.id = s.bag_id WHERE b.coffee_id = c.id) AS shots, \
-           (SELECT avg(s.rating) FROM shots s JOIN bags b ON b.id = s.bag_id WHERE b.coffee_id = c.id) AS avg_rating \
+           (SELECT avg(b.rating) FROM bags b WHERE b.coffee_id = c.id) AS avg_rating \
          FROM coffees c \
          WHERE ?1 = '%%' OR c.name LIKE ?1 OR c.roaster LIKE ?1 OR c.country LIKE ?1 \
             OR c.region LIKE ?1 OR c.variety LIKE ?1 OR c.process LIKE ?1 OR c.producer LIKE ?1 \
@@ -274,7 +272,7 @@ pub async fn set_photo(db: &Db, id: i64, file: Option<&str>) -> Result<Option<St
     Ok(old.filter(|o| Some(o.as_str()) != file))
 }
 
-/// Delete a coffee with its bags and shots. Returns the photo files that
+/// Delete a coffee with its bags and grind settings. Returns the photo files that
 /// belonged to it, for the caller to remove.
 pub async fn delete(db: &Db, id: i64) -> Result<Vec<String>> {
     let mut photos: Vec<Option<String>> =

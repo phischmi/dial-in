@@ -1,5 +1,5 @@
-//! A bag: its coffee, photos, shots, the shot form and the grind
-//! recommendation.
+//! A roast (bag): its coffee, rating and recipe, photos, the history of
+//! grind settings with the form for a new one, and the grind recommendation.
 
 use std::collections::HashMap;
 
@@ -16,14 +16,14 @@ use crate::{
     app::AppState,
     db::{
         self,
-        bags::{Bag, NewBag, PhotoKind, parse_date},
+        bags::{Bag, BagInput, NewBag, PhotoKind, parse_date},
         coffees::Coffee,
+        grinds::{Grind, GrindInput},
         setups::Setup,
-        shots::{Shot, ShotInput},
     },
     error::{AppError, AppResult},
     recommend::{self, Method, Recommendation},
-    util::{num, opt_num},
+    util::num,
     web::{
         i18n::{Lang, Tr},
         views::today,
@@ -42,16 +42,17 @@ struct RecoFragment {
 impl RecoFragment {
     fn method_text(&self) -> &'static str {
         match self.reco.as_ref().map(|r| r.method) {
-            Some(Method::ThisBag) => self.t.reco_this_bag,
             Some(Method::SameCoffee) => self.t.reco_same_coffee,
             Some(Method::Similar) | None => self.t.reco_similar,
         }
     }
 }
 
-struct ShotRow {
-    shot: Shot,
+struct GrindRow {
+    grind: Grind,
     setup: String,
+    /// The newest grind of this roast on its setup.
+    current: bool,
 }
 
 #[derive(Template)]
@@ -65,14 +66,13 @@ struct BagPage {
     bag: Bag,
     coffee: Coffee,
     age_days: Option<i64>,
-    shots: Vec<ShotRow>,
+    grinds: Vec<GrindRow>,
     setups: Vec<Setup>,
     setup_id: i64,
     reco: RecoFragment,
-    /// Prefilled values of the shot form.
+    /// Prefilled grind: the current one on the setup, else the recommendation.
     grind: String,
-    dose: String,
-    yield_g: String,
+    today: String,
 }
 
 #[derive(Debug, Default, Deserialize)]
@@ -92,42 +92,38 @@ pub async fn detail(
     let coffee = db::coffees::get(&s.db, bag.coffee_id)
         .await?
         .ok_or(AppError::NotFound)?;
-    let shots = db::shots::for_bag(&s.db, id).await?;
+    let grinds = db::grinds::for_bag(&s.db, id).await?;
     let all_setups = db::setups::list(&s.db, true).await?;
     let names: HashMap<i64, String> = all_setups.iter().map(|u| (u.id, u.name.clone())).collect();
     let setups: Vec<Setup> = all_setups.into_iter().filter(|u| !u.archived).collect();
 
-    // Setup: asked for, else this bag's last one, else the last used overall.
+    // Setup: asked for, else this roast's last one, else the last used overall.
     let wanted = match q.setup {
         Some(x) => Some(x),
-        None => match shots.first() {
-            Some(sh) => Some(sh.setup_id),
-            None => db::shots::last_setup(&s.db).await?,
+        None => match grinds.first() {
+            Some(g) => Some(g.setup_id),
+            None => db::grinds::last_setup(&s.db).await?,
         },
     };
     let setup = wanted
         .and_then(|w| setups.iter().find(|u| u.id == w))
         .or(setups.first())
         .cloned();
-    let reco = match &setup {
-        Some(u) => recommend::for_bag(&s.db, u, id, today()).await?,
-        None => None,
+    let current = setup
+        .as_ref()
+        .and_then(|u| grinds.iter().find(|g| g.setup_id == u.id));
+    // A recommendation only while the roast has no grind on this setup.
+    let reco = match (&setup, current) {
+        (Some(u), None) => recommend::for_bag(&s.db, u, id, today()).await?,
+        _ => None,
     };
-
-    // Prefill: the recommendation, else this bag's last shot on the setup.
-    let last_here = setup
-        .as_ref()
-        .and_then(|u| shots.iter().find(|sh| sh.setup_id == u.id));
-    let last_any = shots.first();
-    let grind = reco
-        .as_ref()
-        .map(|r| r.grind)
-        .or(last_here.map(|sh| sh.grind))
+    let grind = current
+        .map(|g| g.grind)
+        .or(reco.as_ref().map(|r| r.grind))
         .map(num)
         .unwrap_or_default();
-    let dose = opt_num(last_any.and_then(|sh| sh.dose_g).or(coffee.recipe_dose_g));
-    let yield_g = opt_num(last_any.and_then(|sh| sh.yield_g).or(coffee.recipe_yield_g));
 
+    let mut seen = std::collections::HashSet::new();
     let t = lang.tr();
     render(&BagPage {
         t,
@@ -137,18 +133,22 @@ pub async fn detail(
         flash: q.flash,
         age_days: bag.age_on(today()),
         setup_id: setup.as_ref().map(|u| u.id).unwrap_or_default(),
-        reco: RecoFragment { t, setup, reco },
-        shots: shots
+        reco: RecoFragment {
+            t,
+            setup: setup.filter(|_| current.is_none()),
+            reco,
+        },
+        grinds: grinds
             .into_iter()
-            .map(|shot| ShotRow {
-                setup: names.get(&shot.setup_id).cloned().unwrap_or_default(),
-                shot,
+            .map(|g| GrindRow {
+                setup: names.get(&g.setup_id).cloned().unwrap_or_default(),
+                current: seen.insert(g.setup_id),
+                grind: g,
             })
             .collect(),
         setups,
         grind,
-        dose,
-        yield_g,
+        today: today().format("%Y-%m-%d").to_string(),
         bag,
         coffee,
     })
@@ -166,7 +166,13 @@ pub async fn recommend_fragment(
     Path(id): Path<i64>,
     Query(q): Query<RecoQuery>,
 ) -> AppResult<Response> {
-    let setup = db::setups::get(&s.db, q.setup_id).await?;
+    let has_grind = db::grinds::for_bag(&s.db, id)
+        .await?
+        .iter()
+        .any(|g| g.setup_id == q.setup_id);
+    let setup = db::setups::get(&s.db, q.setup_id)
+        .await?
+        .filter(|_| !has_grind);
     let reco = match &setup {
         Some(u) => recommend::for_bag(&s.db, u, id, today()).await?,
         None => None,
@@ -198,7 +204,7 @@ pub async fn create(
     Path(coffee_id): Path<i64>,
     Form(f): Form<NewBagForm>,
 ) -> AppResult<Response> {
-    db::coffees::get(&s.db, coffee_id)
+    let coffee = db::coffees::get(&s.db, coffee_id)
         .await?
         .ok_or(AppError::NotFound)?;
     let scan = ScanPhotos::parse(&f.photos, &f.cover);
@@ -212,38 +218,21 @@ pub async fn create(
         &NewBag {
             coffee_id,
             roast_date: parse_date(Some(&f.roast_date)),
-            ..Default::default()
+            ..NewBag::with_recipe_of(&coffee)
         },
     )
     .await?;
     Ok(redirect_ok(&format!("/bags/{id}"), lang.tr().bag_added))
 }
 
-#[derive(Debug, Deserialize)]
-pub struct BagForm {
-    #[serde(default)]
-    roast_date: String,
-    #[serde(default)]
-    opened_date: String,
-    #[serde(default)]
-    notes: String,
-}
-
 pub async fn update(
     State(s): State<AppState>,
     lang: Lang,
     Path(id): Path<i64>,
-    Form(f): Form<BagForm>,
+    Form(f): Form<BagInput>,
 ) -> AppResult<Response> {
     db::bags::get(&s.db, id).await?.ok_or(AppError::NotFound)?;
-    db::bags::update(
-        &s.db,
-        id,
-        parse_date(Some(&f.roast_date)),
-        parse_date(Some(&f.opened_date)),
-        &f.notes,
-    )
-    .await?;
+    db::bags::update(&s.db, id, &f.normalized()).await?;
     Ok(redirect_ok(&format!("/bags/{id}"), lang.tr().bag_saved))
 }
 
@@ -307,39 +296,41 @@ pub async fn upload_photo(
     Ok(redirect_ok(&back, lang.tr().photo_saved))
 }
 
-pub async fn add_shot(
+pub async fn add_grind(
     State(s): State<AppState>,
     lang: Lang,
     Path(id): Path<i64>,
-    Form(f): Form<ShotInput>,
+    Form(f): Form<GrindInput>,
 ) -> AppResult<Response> {
     let t = lang.tr();
     let bag = db::bags::get(&s.db, id).await?.ok_or(AppError::NotFound)?;
     let back = format!("/bags/{id}?setup={}", f.setup_id);
     let Some(setup) = db::setups::get(&s.db, f.setup_id).await? else {
-        return Ok(redirect_err(&format!("/bags/{id}"), t.shot_setup_missing));
+        return Ok(redirect_err(&format!("/bags/{id}"), t.grind_setup_missing));
     };
-    let f = f.normalized();
     if !f.grind.is_finite() || f.grind < setup.scale_min || f.grind > setup.scale_max {
         return Ok(redirect_err(
             &back,
-            &(t.shot_grind_out_of_range)(&num(setup.scale_min), &num(setup.scale_max)),
+            &(t.grind_out_of_range)(&num(setup.scale_min), &num(setup.scale_max)),
         ));
     }
-    db::shots::create(&s.db, id, &f).await?;
+    let day = parse_date(Some(&f.day)).unwrap_or_else(today);
+    db::grinds::create(&s.db, id, &f, day).await?;
     db::coffees::touch(&s.db, bag.coffee_id).await?;
-    Ok(redirect_ok(&format!("{back}#shots"), t.shot_saved))
+    Ok(redirect_ok(&format!("{back}#grinds"), t.grind_saved))
 }
 
-pub async fn delete_shot(
+pub async fn delete_grind(
     State(s): State<AppState>,
     lang: Lang,
     Path(id): Path<i64>,
 ) -> AppResult<Response> {
-    let shot = db::shots::get(&s.db, id).await?.ok_or(AppError::NotFound)?;
-    db::shots::delete(&s.db, id).await?;
+    let g = db::grinds::get(&s.db, id)
+        .await?
+        .ok_or(AppError::NotFound)?;
+    db::grinds::delete(&s.db, id).await?;
     Ok(redirect_ok(
-        &format!("/bags/{}#shots", shot.bag_id),
-        lang.tr().shot_deleted,
+        &format!("/bags/{}#grinds", g.bag_id),
+        lang.tr().grind_deleted,
     ))
 }

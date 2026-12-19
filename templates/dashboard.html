@@ -34,8 +34,8 @@
       <span class="muted small">{{ b.coffee.roaster }}{% if !b.coffee.roaster.is_empty() && !b.coffee.origin().is_empty() %} · {% endif %}{{ b.coffee.origin() }}</span>
       <span class="bag-meta">
         {% if let Some(age) = b.bag.age_on(today.clone()) %}<span class="badge accent">{{ (t.days_since_roast)(age.clone()) }}</span>{% endif %}
-        <span class="badge">{{ (t.shot_count)(b.shots.clone()) }}</span>
-        {% if let Some(ts) = b.last_shot_at %}<span class="muted small">{{ lang.ago(ts.clone(), crate::db::now()) }}</span>{% endif %}
+        {% if let Some(g) = b.grind %}<span class="badge">{{ t.grind }} {{ crate::util::num(g.grind) }}</span>{% endif %}
+        {% if b.bag.rating.is_some() %}<span class="stars small">{{ crate::web::views::stars(b.bag.rating) }}</span>{% endif %}
       </span>
     </span>
   </a>
