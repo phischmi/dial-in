@@ -113,7 +113,7 @@
         <a href="/photos/{{ p }}" target="_blank" rel="noopener"><img src="/photos/{{ p }}" alt="{{ t.bean_photo }}" loading="lazy"></a>
         {% endif %}
         <form method="post" action="/bags/{{ bag.id }}/photo/beans" enctype="multipart/form-data" class="upload auto-submit">
-          <label class="btn sm">{{ t.bean_photo }}<input name="photo" type="file" accept="image/*" capture="environment" data-resize hidden></label>
+          <label class="btn sm">{{ t.bean_photo }}<input name="photo" type="file" accept="image/*" data-resize hidden></label>
         </form>
       </div>
     </div>

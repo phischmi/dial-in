@@ -1,6 +1,6 @@
 [package]
 name = "dial-in"
-version = "0.2.2"
+version = "0.2.3"
 edition = "2024"
 description = "Self-hosted espresso bean log with card OCR and grind recommendations"
 license = "AGPL-3.0-or-later"

@@ -140,6 +140,8 @@ pub static TR: Tr = Tr {
     scan_intro: "Take photos of the card that came with the coffee. dial-in reads origin, variety, process and recipe; you check the fields before saving and choose the cover photo.",
     scan_intro_manual: "Take photos of the card that came with the coffee. Card OCR is off, so you fill in the fields yourself; the photo you choose becomes the coffee's cover.",
     take_photo: "Take or choose photos",
+    photo_camera: "Take photo",
+    photo_gallery: "Choose from gallery",
     scan_button: "Read card",
     scan_busy: "Reading the card …",
     scan_review: "Check the card",
