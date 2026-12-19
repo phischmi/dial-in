@@ -32,7 +32,7 @@
       </a>
       <span class="row-stats">
         {% if let Some(avg) = r.avg_rating %}<span class="stars" title="{{ crate::util::num(avg.clone()) }}">★ {{ crate::util::num(avg.clone()) }}</span>{% endif %}
-        <span class="muted small nowrap">{{ (t.bag_count)(r.bags.clone()) }} · {{ (t.shot_count)(r.shots.clone()) }}</span>
+        <span class="muted small nowrap">{{ (t.bag_count)(r.bags.clone()) }}</span>
       </span>
     </li>
     {% endfor %}

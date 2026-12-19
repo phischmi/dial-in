@@ -1,4 +1,4 @@
-//! Start page: open bags with a quick way to log a shot.
+//! Start page: open roasts with their current grind setting.
 
 use askama::Template;
 use axum::{

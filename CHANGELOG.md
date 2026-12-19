@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.3.0
+
+- No more shots: dial-in now keeps a database of roasts. Each roast (formerly *bag*) has one rating and its recipe (dose, yield, time; taken from the card at first), and a history of grind settings per setup with a date. The newest grind setting counts.
+- Existing shots are migrated: per roast and setup the best rated shot (on a tie the newest) becomes its grind setting, dated on the day it was pulled, and the best shot of a roast gives the roast its rating and recipe (roasts without shots get the card's recipe). The other shots are dropped.
+- The recommendation uses the current grind setting of the other roasts on the setup, weighted by their rating. It is shown while a roast has no grind setting on the setup yet; after that the form starts at the current one.
+- The roast page has the grind setting form, the grind history and the roast (rating, recipe, dates) on top.
+- *Today* shows the current grind setting and the rating of each open roast.
+- The UI says *roast* (*Röstung*) instead of *bag* (*Tüte*).
+
 ## 0.2.3
 
 - *Scan card* has two buttons, *Take photo* and *Choose from gallery*. On Android the single picker that allowed several photos opened the gallery only, without the camera. Both buttons add to the same photos.

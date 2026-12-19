@@ -10,7 +10,6 @@
       {% for n in r.neighbours %}<a href="/bags/{{ n.bag_id }}">{{ n.label }}</a> → {{ crate::util::num(n.grind) }}{% if !loop.last %}, {% endif %}{% endfor %}
     {% endif %}
     {% if r.regression %}· {{ t.reco_regression }}{% endif %}
-    {% if let Some(k) = r.sensitivity %}· {{ (t.reco_sensitivity)(crate::util::num(k.abs()).as_str()) }}{% endif %}
   </div>
   {% else %}
   {% if setup.is_some() %}<div class="small muted">{{ t.reco_none }}</div>{% endif %}

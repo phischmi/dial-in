@@ -187,12 +187,14 @@ pub async fn create(
     let scan = ScanPhotos::parse(&f.photos, &f.cover);
     let id = db::coffees::create(&s.db, &c, scan.cover.as_deref()).await?;
     s.photos.remove(&scan.discard).await;
+    let coffee = db::coffees::get(&s.db, id)
+        .await?
+        .ok_or(AppError::NotFound)?;
     let bag = db::bags::create(
         &s.db,
         &NewBag {
-            coffee_id: id,
             roast_date: parse_date(Some(&f.roast_date)),
-            ..Default::default()
+            ..NewBag::with_recipe_of(&coffee)
         },
     )
     .await?;

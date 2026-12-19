@@ -60,26 +60,42 @@ async fn add_coffee(app: &axum::Router, name: &str, roast: &str, process: &str) 
         .unwrap()
 }
 
+/// Save a grind setting for a roast; returns the redirect target.
+async fn add_grind(app: &axum::Router, bag: i64, setup: i64, grind: &str, day: &str) -> String {
+    let resp = post_form(
+        app,
+        &format!("/bags/{bag}/grinds"),
+        &[
+            ("setup_id", &setup.to_string()),
+            ("grind", grind),
+            ("day", day),
+        ],
+    )
+    .await;
+    assert_eq!(resp.status(), StatusCode::SEE_OTHER);
+    location(&resp)
+}
+
+/// Rate a roast through its form.
+async fn rate(app: &axum::Router, bag: i64, rating: &str) {
+    let resp = post_form(
+        app,
+        &format!("/bags/{bag}"),
+        &[("roast_date", "2026-12-01"), ("rating", rating)],
+    )
+    .await;
+    assert_eq!(resp.status(), StatusCode::SEE_OTHER);
+}
+
 #[tokio::test]
 async fn all_pages_render_and_escape() {
     let t = common::setup().await;
     let app = t.app();
     let setup = add_setup(&app).await;
     let bag = add_coffee(&app, "<b>Kiamabara</b>", "2", "Washed").await;
-    let resp = post_form(
-        &app,
-        &format!("/bags/{bag}/shots"),
-        &[
-            ("setup_id", &setup.to_string()),
-            ("grind", "12,5"),
-            ("dose_g", "18"),
-            ("yield_g", "40"),
-            ("time_s", "29"),
-            ("rating", "4"),
-        ],
-    )
-    .await;
-    assert_eq!(resp.status(), StatusCode::SEE_OTHER);
+    let loc = add_grind(&app, bag, setup, "12,5", "2026-12-10").await;
+    assert!(loc.contains("ok="), "{loc}");
+    rate(&app, bag, "4").await;
 
     for path in [
         "/",
@@ -119,7 +135,71 @@ async fn all_pages_render_and_escape() {
         }
     }
     let html = body(get(&app, &format!("/bags/{bag}")).await).await;
-    assert!(html.contains("12.5"), "shot with decimal comma is stored");
+    assert!(html.contains("12.5"), "grind with decimal comma is stored");
+}
+
+#[tokio::test]
+async fn roast_keeps_rating_recipe_and_newest_grind() {
+    let t = common::setup().await;
+    let app = t.app();
+    let setup = add_setup(&app).await;
+    let bag = add_coffee(&app, "Kiamabara", "2", "Washed").await;
+    let b = db::bags::get(&t.db, bag).await.unwrap().unwrap();
+    assert_eq!(b.dose_g, Some(18.0), "recipe taken from the card");
+
+    let resp = post_form(
+        &app,
+        &format!("/bags/{bag}"),
+        &[
+            ("roast_date", "2026-12-01"),
+            ("rating", "4"),
+            ("dose_g", "18,5"),
+            ("yield_g", "40"),
+            ("time_s", "28"),
+            ("notes", "  fruity "),
+        ],
+    )
+    .await;
+    assert_eq!(resp.status(), StatusCode::SEE_OTHER);
+    let b = db::bags::get(&t.db, bag).await.unwrap().unwrap();
+    assert_eq!(b.rating, Some(4));
+    assert_eq!(
+        (b.dose_g, b.yield_g, b.time_s),
+        (Some(18.5), Some(40.0), Some(28.0))
+    );
+    assert_eq!(b.notes, "fruity");
+
+    // Saved out of order: the later day counts, not the later entry.
+    add_grind(&app, bag, setup, "14", "2026-12-12").await;
+    add_grind(&app, bag, setup, "11", "2026-12-05").await;
+    let grinds = db::grinds::for_bag(&t.db, bag).await.unwrap();
+    assert_eq!(grinds.len(), 2);
+    assert_eq!(grinds[0].grind, 14.0);
+    let current = db::grinds::current_on_setup(&t.db, setup).await.unwrap();
+    assert_eq!(current.len(), 1);
+    assert_eq!(current[0].grind, 14.0);
+
+    let html = body(get(&app, "/").await).await;
+    assert!(
+        html.contains("Grind 14"),
+        "dashboard shows the current grind"
+    );
+    assert!(html.contains("★★★★☆"), "dashboard shows the rating");
+    let html = body(get(&app, &format!("/bags/{bag}")).await).await;
+    assert!(
+        html.contains(r#"value="14""#),
+        "form starts at the current grind"
+    );
+    assert!(
+        !html.contains(r#"class="reco-value""#),
+        "no recommendation once dialled in"
+    );
+
+    let id = grinds[0].id;
+    let resp = post_form(&app, &format!("/grinds/{id}/delete"), &[]).await;
+    assert!(location(&resp).contains("ok="));
+    let current = db::grinds::current_on_setup(&t.db, setup).await.unwrap();
+    assert_eq!(current[0].grind, 11.0, "the older one counts again");
 }
 
 #[tokio::test]
@@ -130,17 +210,8 @@ async fn recommendation_for_a_similar_coffee() {
     let washed = add_coffee(&app, "Kiamabara", "2", "Washed").await;
     let natural = add_coffee(&app, "Sidamo", "4", "Natural").await;
     for (bag, grind) in [(washed, "10"), (natural, "18")] {
-        post_form(
-            &app,
-            &format!("/bags/{bag}/shots"),
-            &[
-                ("setup_id", &setup.to_string()),
-                ("grind", grind),
-                ("time_s", "28"),
-                ("rating", "5"),
-            ],
-        )
-        .await;
+        add_grind(&app, bag, setup, grind, "2026-12-10").await;
+        rate(&app, bag, "5").await;
     }
     let target = add_coffee(&app, "Gichathaini", "2", "washed").await;
     let html = body(get(&app, &format!("/bags/{target}")).await).await;
@@ -161,28 +232,18 @@ async fn grind_outside_the_dial_is_rejected() {
     let app = t.app();
     let setup = add_setup(&app).await;
     let bag = add_coffee(&app, "Kiamabara", "2", "Washed").await;
-    let resp = post_form(
-        &app,
-        &format!("/bags/{bag}/shots"),
-        &[("setup_id", &setup.to_string()), ("grind", "80")],
-    )
-    .await;
-    assert!(location(&resp).contains("err="));
-    assert!(db::shots::for_bag(&t.db, bag).await.unwrap().is_empty());
+    let loc = add_grind(&app, bag, setup, "80", "").await;
+    assert!(loc.contains("err="));
+    assert!(db::grinds::for_bag(&t.db, bag).await.unwrap().is_empty());
 }
 
 #[tokio::test]
-async fn setup_with_shots_is_not_deleted() {
+async fn setup_with_grinds_is_not_deleted() {
     let t = common::setup().await;
     let app = t.app();
     let setup = add_setup(&app).await;
     let bag = add_coffee(&app, "Kiamabara", "2", "Washed").await;
-    post_form(
-        &app,
-        &format!("/bags/{bag}/shots"),
-        &[("setup_id", &setup.to_string()), ("grind", "10")],
-    )
-    .await;
+    add_grind(&app, bag, setup, "10", "").await;
     let resp = post_form(&app, &format!("/setups/{setup}/delete"), &[]).await;
     assert!(location(&resp).contains("err="));
     assert!(db::setups::get(&t.db, setup).await.unwrap().is_some());

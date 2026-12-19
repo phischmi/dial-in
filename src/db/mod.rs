@@ -13,9 +13,9 @@ mod macros {
 
 pub mod bags;
 pub mod coffees;
+pub mod grinds;
 pub mod settings;
 pub mod setups;
-pub mod shots;
 pub mod ui_sessions;
 
 use std::{str::FromStr, time::Duration};

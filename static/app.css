@@ -495,7 +495,7 @@ a.card-link.bag-card { display: flex; gap: .9rem; align-items: center; margin: 0
 .choose-row .grow { display: grid; color: inherit; }
 
 /* Shot form: big touch targets */
-.shot-card { border-color: color-mix(in srgb, var(--accent) 35%, var(--border)); }
+.grind-card { border-color: color-mix(in srgb, var(--accent) 35%, var(--border)); }
 .stepper { display: flex; gap: .4rem; align-items: stretch; max-width: 22rem; }
 .stepper input { text-align: center; font-size: 1.5rem; font-weight: 700; height: 3.2rem !important; font-variant-numeric: tabular-nums; }
 .stepper .step { flex: 0 0 3.6rem; justify-content: center; font-size: 1.6rem; padding: 0; }
@@ -521,7 +521,7 @@ a.card-link.bag-card { display: flex; gap: .9rem; align-items: center; margin: 0
 .reco-why a { color: inherit; text-decoration: underline; text-decoration-color: var(--border); }
 
 /* Shots table */
-table.shots td { vertical-align: middle; }
+table.grinds td { vertical-align: middle; }
 
 /* Photos */
 .upload input[type=file][data-resize]:not([hidden]) { position: absolute; opacity: 0; width: 1px; height: 1px; }
