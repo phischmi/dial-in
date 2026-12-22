@@ -17,7 +17,6 @@ pub struct Setup {
     pub scale_step: f64,
     pub notes: String,
     pub archived: bool,
-    pub created_at: i64,
 }
 
 impl Setup {
@@ -72,7 +71,7 @@ impl SetupInput {
 }
 
 const COLS: &str = "id, name, grinder, burrs, scale_min, scale_max, scale_step, notes, \
-                    archived, created_at";
+                    archived";
 
 pub async fn list(db: &Db, include_archived: bool) -> Result<Vec<Setup>> {
     let sql = format!(
@@ -174,7 +173,6 @@ mod tests {
             scale_step: step,
             notes: String::new(),
             archived: false,
-            created_at: 0,
         }
     }
 

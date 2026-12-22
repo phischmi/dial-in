@@ -18,7 +18,6 @@ pub struct Bag {
     pub card_photo: Option<String>,
     pub bean_photo: Option<String>,
     pub notes: String,
-    pub created_at: i64,
     /// 1 … 5 stars for the whole roast.
     pub rating: Option<i64>,
     /// The recipe used with this roast.
@@ -88,7 +87,7 @@ impl NewBag {
 }
 
 const COLS: &str = "id, coffee_id, roast_date, opened_date, finished, card_photo, bean_photo, \
-                    notes, created_at, rating, dose_g, yield_g, time_s";
+                    notes, rating, dose_g, yield_g, time_s";
 
 /// The editable fields of a roast.
 #[derive(Debug, Clone, Default, Deserialize)]

@@ -27,8 +27,6 @@ pub struct Coffee {
     pub notes: String,
     /// Cover photo (file name in `<data>/photos`).
     pub photo: Option<String>,
-    pub created_at: i64,
-    pub updated_at: i64,
 }
 
 impl Coffee {
@@ -129,7 +127,7 @@ impl CoffeeInput {
 
 const COLS: &str = "id, roaster, name, country, region, producer, variety, process, altitude_m, \
                     roast_level, tasting_notes, recipe_dose_g, recipe_yield_g, recipe_time_s, \
-                    recipe_temp_c, card_text, notes, photo, created_at, updated_at";
+                    recipe_temp_c, card_text, notes, photo";
 
 /// A coffee in the list, with its roast count and mean rating.
 #[derive(Debug, Clone, sqlx::FromRow)]

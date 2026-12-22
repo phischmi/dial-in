@@ -16,7 +16,6 @@ pub struct Grind {
     /// YYYY-MM-DD
     pub day: String,
     pub notes: String,
-    pub created_at: i64,
 }
 
 impl Grind {
@@ -37,7 +36,7 @@ pub struct GrindInput {
     pub notes: String,
 }
 
-const COLS: &str = "id, bag_id, setup_id, grind, day, notes, created_at";
+const COLS: &str = "id, bag_id, setup_id, grind, day, notes";
 
 /// Newest first: by day, then by when it was entered.
 const ORDER: &str = "day DESC, created_at DESC, id DESC";
