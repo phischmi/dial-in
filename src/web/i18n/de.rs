@@ -21,7 +21,6 @@ pub static TR: Tr = Tr {
     delete: "Löschen",
     add: "Hinzufügen",
     notes: "Notizen",
-    when: "Wann",
     continue_label: "Weiter",
     appearance: "Darstellung",
     login_title: "Anmelden",
@@ -184,10 +183,6 @@ pub static TR: Tr = Tr {
     ocr_active: "aktiv",
     ocr_inactive: "aus",
     format_date: "%d.%m.%Y",
-    format_datetime: "%d.%m.%Y, %H:%M",
-    ago_future: "in der Zukunft",
-    ago_now: "gerade eben",
-    ago_never: "nie",
     roast_levels: ["sehr hell", "hell", "mittel", "mitteldunkel", "dunkel"],
     login_password_too_short: |min| format!("Das Passwort braucht mindestens {min} Zeichen."),
     login_locked: |count| {
@@ -202,27 +197,6 @@ pub static TR: Tr = Tr {
             "1 andere Sitzung abgemeldet.".into()
         } else {
             format!("{count} andere Sitzungen abgemeldet.")
-        }
-    },
-    ago_minutes: |count| {
-        if count == 1 {
-            "vor 1 Min.".into()
-        } else {
-            format!("vor {count} Min.")
-        }
-    },
-    ago_hours: |count| {
-        if count == 1 {
-            "vor 1 Std.".into()
-        } else {
-            format!("vor {count} Std.")
-        }
-    },
-    ago_days: |count| {
-        if count == 1 {
-            "vor 1 Tag".into()
-        } else {
-            format!("vor {count} Tagen")
         }
     },
     days_since_roast: |count| {

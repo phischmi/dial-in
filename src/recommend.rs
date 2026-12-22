@@ -115,8 +115,6 @@ pub struct Recommendation {
     pub neighbours: Vec<Neighbour>,
     /// Whether the regression contributed.
     pub regression: bool,
-    /// Roasts on this setup with a grind.
-    pub bags_used: usize,
 }
 
 /// How much a roast counts: well-rated roasts were dialled in well.
@@ -328,7 +326,6 @@ pub fn recommend(
             })
             .collect(),
         regression,
-        bags_used: history.len(),
     })
 }
 
@@ -389,7 +386,6 @@ mod tests {
             scale_step: 0.5,
             notes: String::new(),
             archived: false,
-            created_at: 0,
         }
     }
 

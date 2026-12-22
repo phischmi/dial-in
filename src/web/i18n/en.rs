@@ -21,7 +21,6 @@ pub static TR: Tr = Tr {
     delete: "Delete",
     add: "Add",
     notes: "Notes",
-    when: "When",
     continue_label: "Continue",
     appearance: "Appearance",
     login_title: "Sign in",
@@ -184,10 +183,6 @@ pub static TR: Tr = Tr {
     ocr_active: "active",
     ocr_inactive: "off",
     format_date: "%Y-%m-%d",
-    format_datetime: "%Y-%m-%d %H:%M",
-    ago_future: "in the future",
-    ago_now: "just now",
-    ago_never: "never",
     roast_levels: ["very light", "light", "medium", "medium-dark", "dark"],
     login_password_too_short: |min| format!("The password needs at least {min} characters."),
     login_locked: |count| {
@@ -202,27 +197,6 @@ pub static TR: Tr = Tr {
             "Signed out 1 other session.".into()
         } else {
             format!("Signed out {count} other sessions.")
-        }
-    },
-    ago_minutes: |count| {
-        if count == 1 {
-            "1 min ago".into()
-        } else {
-            format!("{count} min ago")
-        }
-    },
-    ago_hours: |count| {
-        if count == 1 {
-            "1 h ago".into()
-        } else {
-            format!("{count} h ago")
-        }
-    },
-    ago_days: |count| {
-        if count == 1 {
-            "1 day ago".into()
-        } else {
-            format!("{count} days ago")
         }
     },
     days_since_roast: |count| {

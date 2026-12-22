@@ -254,7 +254,6 @@ h3 { font-size: 1rem; margin: 0 0 .5rem; }
 .small { font-size: .85rem; }
 .mono { font-family: var(--mono); font-size: .85em; }
 .nowrap { white-space: nowrap; }
-.break { overflow-wrap: anywhere; }
 
 /* ---------- Cards & grid ---------- */
 
@@ -275,16 +274,9 @@ h3 { font-size: 1rem; margin: 0 0 .5rem; }
 }
 .grid .card { margin-bottom: 0; }
 
-.stat-label { color: var(--muted); font-size: .85rem; font-weight: 500; }
-.stat-value { font-size: 2rem; font-weight: 700; letter-spacing: -.03em; line-height: 1.2; }
-.stat-sub { color: var(--muted); font-size: .85rem; }
-
 .card.ok { border-color: color-mix(in srgb, var(--ok) 45%, var(--border)); background: var(--ok-soft); }
 .card.warn { border-color: color-mix(in srgb, var(--warn) 45%, var(--border)); background: var(--warn-soft); }
 .card.danger { border-color: color-mix(in srgb, var(--danger) 45%, var(--border)); background: var(--danger-soft); }
-.card.ok .stat-value { color: var(--ok); }
-.card.warn .stat-value { color: var(--warn); }
-.card.danger .stat-value { color: var(--danger); }
 
 /* ---------- Tables ---------- */
 
@@ -339,18 +331,7 @@ input[type=file] { font: inherit; color: var(--muted); }
 .form-grid { display: grid; gap: .9rem; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
 /* Controls line up even when a label wraps onto two lines. */
 .form-grid.align-bottom { align-items: end; }
-.form-grid.cols-2 { grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); }
-@media (min-width: 720px) { .form-grid.cols-2 { grid-template-columns: 1fr 1fr; } }
-.form-options {
-  display: grid;
-  gap: .75rem;
-  margin: 1.1rem 0 .9rem;
-  padding-top: 1rem;
-  border-top: 1px solid var(--border);
-}
-.form-options .check { margin: 0; font-size: .95rem; }
 .check input[type=checkbox] { width: 1.05rem; height: 1.05rem; margin: 0; accent-color: var(--accent); flex: none; }
-.check-hint { margin-left: 1.5rem; max-width: 60ch; }
 .form-row { margin-bottom: .9rem; }
 .form-actions { display: flex; gap: .5rem; flex-wrap: wrap; align-items: center; margin-top: .4rem; }
 .check { display: flex; align-items: center; gap: .45rem; font-weight: 500; }
@@ -401,19 +382,7 @@ input[type=file] { font: inherit; color: var(--muted); }
 
 .lang-toggle span { font-size: .8rem; font-weight: 700; letter-spacing: .04em; }
 
-.tabs { display: flex; gap: .25rem; margin-bottom: .8rem; border-bottom: 1px solid var(--border); }
-.tabs a {
-  padding: .45rem .8rem;
-  color: var(--muted);
-  font-weight: 600;
-  border-bottom: 2px solid transparent;
-  margin-bottom: -1px;
-}
-.tabs a:hover { color: var(--text); text-decoration: none; }
-.tabs a.active { color: var(--accent); border-bottom-color: var(--accent); }
-
 table.kv th { width: 11rem; text-transform: none; letter-spacing: 0; font-size: .85rem; }
-.w-auto { width: auto; max-width: 14rem; }
 
 /* ---------- Consent ---------- */
 
@@ -428,8 +397,6 @@ table.kv th { width: 11rem; text-transform: none; letter-spacing: 0; font-size: 
 @media (max-width: 640px) {
   .topbar-inner { flex-wrap: wrap; }
   nav.main { order: 3; flex-basis: 100%; }
-  .hide-sm { display: none; }
-  .stat-value { font-size: 1.7rem; }
   main { padding-top: 1rem; }
 }
 
@@ -440,10 +407,7 @@ table.kv th { width: 11rem; text-transform: none; letter-spacing: 0; font-size: 
 .mt { margin-top: .9rem; }
 .mt-s { margin-top: .5rem; }
 .dim { opacity: .85; }
-.big { font-size: 1rem; }
 .spacer { flex: 1; }
-.align-end { align-self: end; }
-.grid.wide { grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); }
 a.card-link { display: block; color: inherit; text-decoration: none; }
 a.card-link:hover { border-color: var(--accent); }
 .page-head.mb-s { margin-bottom: .5rem; }
@@ -534,8 +498,6 @@ table.grinds td { vertical-align: middle; }
 .dropzone .preview { max-width: 100%; max-height: 22rem; border-radius: 8px; }
 .form-with-photo { display: grid; gap: 1rem; grid-template-columns: minmax(0, 1fr); }
 @media (min-width: 900px) { .form-with-photo { grid-template-columns: 320px minmax(0, 1fr); align-items: start; } }
-.card-photo img { width: 100%; border-radius: var(--radius); border: 1px solid var(--border); display: block; }
-@media (min-width: 900px) { .card-photo { position: sticky; top: 4.5rem; } }
 .photo-pair { display: grid; gap: .8rem; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
 .photo-slot { display: grid; gap: .4rem; align-content: start; }
 .photo-slot img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 8px; display: block; }

@@ -27,7 +27,7 @@
     {% if let Some(p) = b.thumb() %}
     <span class="bag-thumb"><img src="/photos/{{ p }}" alt="" loading="lazy"></span>
     {% else %}
-    <span class="bag-thumb placeholder" aria-hidden="true"><img src="/static/logo.svg" alt=""></span>
+    <span class="bag-thumb placeholder" aria-hidden="true"><img src="/static/logo.svg?v={{ crate::web::ASSET_VERSION.as_str() }}" alt=""></span>
     {% endif %}
     <span class="bag-body">
       <span class="bag-name">{{ b.coffee.name }}</span>

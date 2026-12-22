@@ -19,7 +19,7 @@
     {% for r in coffees %}
     <li class="coffee-row">
       <a class="coffee-thumb{% if r.coffee.photo.is_none() %} placeholder{% endif %}" href="/coffees/{{ r.coffee.id }}" tabindex="-1" aria-hidden="true">
-        {% if let Some(p) = r.coffee.photo %}<img src="/photos/{{ p }}" alt="" loading="lazy">{% else %}<img src="/static/logo.svg" alt="">{% endif %}
+        {% if let Some(p) = r.coffee.photo %}<img src="/photos/{{ p }}" alt="" loading="lazy">{% else %}<img src="/static/logo.svg?v={{ crate::web::ASSET_VERSION.as_str() }}" alt="">{% endif %}
       </a>
       <a class="grow" href="/coffees/{{ r.coffee.id }}">
         <span class="coffee-name">{{ r.coffee.name }}</span>
