@@ -127,6 +127,14 @@ async fn all_pages_render_and_escape() {
             !html.contains("<b>Kiamabara</b>"),
             "{path}: names must be escaped"
         );
+        // Static files are cached for good: pages must name them with ?v=.
+        for (i, _) in html.match_indices("\"/static/") {
+            let url = html[i + 1..].split('"').next().unwrap();
+            assert!(
+                url.contains("?v=") || url == "/static/manifest.webmanifest",
+                "{path}: {url} without ?v="
+            );
+        }
         if html.contains("</html>") {
             assert!(
                 html.contains(r#"<a href="https://github.com/phischmi/dial-in""#),
